@@ -1,4 +1,4 @@
-# Send only the app and the docker folder to the build.
+# Build e shudhu app ar docker folder pathai
 *
 !Shasroi_Bazar
 !docker

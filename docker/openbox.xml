@@ -1,6 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<!-- Window manager settings. The app fills the screen, and there are no desktop menus or
-     keyboard shortcuts, so visitors can only use the app. -->
+<!-- Window manager: app pura screen jure, menu ba shortcut nei, visitor shudhu app use kore -->
 <openbox_config xmlns="http://openbox.org/3.4/rc">
   <focus><focusNew>yes</focusNew><followMouse>no</followMouse></focus>
   <placement><policy>Smart</policy><center>yes</center></placement>

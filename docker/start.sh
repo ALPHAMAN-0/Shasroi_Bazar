@@ -1,13 +1,9 @@
 #!/bin/bash
-# 1. Xvnc       a screen that exists only in memory
-# 2. openbox    shows windows and dialogs on that screen
-# 3. main.py    the unchanged Tkinter app (started again if it closes)
-# 4. websockify the web page that shows the screen in a browser
+# Xvnc (memory te screen) -> openbox (window) -> main.py (app) -> websockify (browser e dekhay)
 export DISPLAY=:1
 rm -f /tmp/.X1-lock /tmp/.X11-unix/X1
 
-# Only websockify, inside this container, can reach the screen directly.
-# The clipboard is off because all visitors share one screen.
+# Shudhu websockify screen e jete pare; sobai ek screen share kore, tai clipboard off
 Xvnc "$DISPLAY" -geometry "${SCREEN_SIZE:-1240x800}" -depth 24 -dpi 96 \
     -localhost -rfbport 5900 -SecurityTypes None -AlwaysShared \
     -AcceptSetDesktopSize=0 -SendCutText=0 -AcceptCutText=0 &
@@ -30,6 +26,6 @@ websockify --web /usr/share/novnc --file-only --heartbeat 30 \
     "0.0.0.0:${PORT:-7860}" 127.0.0.1:5900 &
 web=$!
 
-# If the screen or the web page stops, stop the container so the host restarts it.
+# Screen ba web page bondho hole container bondho kori, jate host abar chalay
 wait -n "$screen" "$web"
 exit 1
