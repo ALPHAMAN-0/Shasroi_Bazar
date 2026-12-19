@@ -5,9 +5,11 @@ from tkinter import messagebox, simpledialog, ttk
 import config
 import theme
 from manager import BazarManager
+from online_manager import OnlinePrices
 from validators import BazarError
 
 ALL_PRODUCTS = "All products"
+ONLINE_ROWS_SHOWN = 400
 WINDOW_WIDTH = 1180
 WINDOW_HEIGHT = 760
 TASKBAR_ROOM = 100
@@ -91,9 +93,10 @@ class SummaryCard(tk.Frame):
 
 
 class BazarApp(tk.Tk):
-    def __init__(self, manager: BazarManager | None = None):
+    def __init__(self, manager: BazarManager | None = None, online: OnlinePrices | None = None):
         super().__init__()
         self.manager = manager or BazarManager()
+        self.online = online or OnlinePrices()
         self.product_labels = self.manager.product_labels()
 
         self.title("BazarWatch BD - Food Price Tracker")
@@ -109,10 +112,12 @@ class BazarApp(tk.Tk):
         self.records_tab = ttk.Frame(notebook, padding=14)
         self.stats_tab = ttk.Frame(notebook, padding=14)
         self.basket_tab = ttk.Frame(notebook, padding=14)
+        self.online_tab = OnlineTab(notebook, self)
         notebook.add(self.add_tab, text="Add Price")
         notebook.add(self.records_tab, text="Records")
         notebook.add(self.stats_tab, text="Statistics")
         notebook.add(self.basket_tab, text="My Basket")
+        notebook.add(self.online_tab, text="Online Shops")
 
         self.build_add_tab()
         self.build_records_tab()
@@ -145,7 +150,7 @@ class BazarApp(tk.Tk):
         header.pack(fill="x")
         tk.Label(header, text="BazarWatch BD", bg=theme.PRIMARY, fg="white",
                  font=theme.HEADER).pack(side="left")
-        tk.Label(header, text="Food prices around Dhaka - real WFP prices + your own",
+        tk.Label(header, text="Food prices around Dhaka - WFP markets, 4 online shops and your own",
                  bg=theme.PRIMARY, fg=theme.HEADER_NOTE, font=theme.NORMAL).pack(
             side="left", padx=(14, 0), pady=(5, 0))
         tk.Label(header, text=f"Today: {date.today().isoformat()}", bg=theme.PRIMARY,
@@ -632,6 +637,173 @@ class BazarApp(tk.Tk):
             messagebox.showerror("Could not save", str(error))
             return
         self.refresh_all()
+
+
+class OnlineTab(ttk.Frame):
+    """Final-term extension: 40,000+ prices from Chaldal, Shwapno, Prince Bazar and Arogga."""
+
+    def __init__(self, notebook, app: BazarApp):
+        super().__init__(notebook, padding=14)
+        self.app = app
+        self.online = app.online
+        self.columnconfigure(0, weight=3)
+        self.columnconfigure(1, weight=2)
+        self.rowconfigure(1, weight=3)
+        self.rowconfigure(3, weight=2)
+        self.build_search()
+        self.build_staples()
+        self.build_check_panel()
+        self.refresh_products()
+        self.refresh_staples()
+
+    def build_search(self) -> None:
+        top = ttk.Frame(self)
+        top.grid(row=0, column=0, columnspan=2, sticky="ew")
+        ttk.Label(top, text="Search").pack(side="left")
+        self.search_entry = ttk.Entry(top, width=24)
+        self.search_entry.pack(side="left", padx=(8, 14))
+        self.search_entry.bind("<Return>", lambda event: self.refresh_products())
+
+        ttk.Label(top, text="Store").pack(side="left")
+        self.store_box = ttk.Combobox(top, values=self.online.stores(), state="readonly",
+                                      width=14)
+        self.store_box.current(0)
+        self.store_box.pack(side="left", padx=(8, 14))
+
+        ttk.Label(top, text="Category").pack(side="left")
+        self.category_box = ttk.Combobox(top, values=self.online.categories(),
+                                         state="readonly", width=24)
+        self.category_box.current(0)
+        self.category_box.pack(side="left", padx=(8, 14))
+        for box in (self.store_box, self.category_box):
+            box.bind("<<ComboboxSelected>>", lambda event: self.refresh_products())
+
+        ttk.Button(top, text="Search", style="Accent.TButton",
+                   command=self.refresh_products).pack(side="left")
+        ttk.Button(top, text="Show all", command=self.show_all).pack(side="left", padx=8)
+
+        table_frame = ttk.Frame(self)
+        table_frame.grid(row=1, column=0, columnspan=2, sticky="nsew")
+        self.products_table = make_table(table_frame, [
+            ("store", "Store", 85), ("name", "Product", 330), ("pack", "Pack", 70),
+            ("price", "Price (Tk)", 70), ("unit_price", "Tk per unit", 90),
+            ("fair", "Fair price", 75), ("level", "Level", 60),
+        ], height=7)
+        self.products_count = ttk.Label(self, text="", style="Muted.TLabel")
+        self.products_count.grid(row=2, column=0, columnspan=2, sticky="w", pady=(4, 8))
+
+    def build_staples(self) -> None:
+        frame = ttk.Frame(self)
+        frame.grid(row=3, column=0, sticky="nsew")
+        ttk.Label(frame, text="The ten app products: online shops (Nov 2026) vs WFP markets",
+                  style="Section.TLabel").pack(anchor="w")
+        self.staples_table = make_table(frame, [
+            ("product", "Product", 115), ("unit", "Unit", 40), ("market", "Market", 60),
+            ("cheapest", "Online low", 75), ("median", "Median", 60),
+            ("difference", "vs mkt", 55), ("store", "Cheapest shop", 95),
+        ], height=6)
+
+    def build_check_panel(self) -> None:
+        panel = soft_panel(self)
+        panel.grid(row=3, column=1, sticky="nsew", padx=(16, 0))
+        panel_title(panel, "Check an online price")
+
+        form = tk.Frame(panel, bg=theme.SOFT)
+        form.pack(anchor="w", pady=(6, 4), fill="x")
+        tk.Label(form, text="Product", bg=theme.SOFT, fg=theme.TEXT, font=theme.NORMAL).grid(
+            row=0, column=0, sticky="w")
+        self.check_name = ttk.Entry(form, width=30)
+        self.check_name.grid(row=0, column=1, sticky="w", padx=(8, 0), pady=2)
+        tk.Label(form, text="Store", bg=theme.SOFT, fg=theme.TEXT, font=theme.NORMAL).grid(
+            row=1, column=0, sticky="w")
+        self.check_store = ttk.Combobox(form, values=self.online.stores()[1:],
+                                        state="readonly", width=16)
+        self.check_store.current(0)
+        self.check_store.grid(row=1, column=1, sticky="w", padx=(8, 0), pady=2)
+        tk.Label(form, text="Price (Tk)", bg=theme.SOFT, fg=theme.TEXT, font=theme.NORMAL).grid(
+            row=2, column=0, sticky="w")
+        price_row = tk.Frame(form, bg=theme.SOFT)
+        price_row.grid(row=2, column=1, sticky="w", padx=(8, 0), pady=2)
+        self.check_price_entry = ttk.Entry(price_row, width=10)
+        self.check_price_entry.pack(side="left")
+        self.check_price_entry.bind("<Return>", lambda event: self.check_price())
+        ttk.Button(price_row, text="Check", style="Accent.TButton",
+                   command=self.check_price).pack(side="left", padx=8)
+
+        self.check_badge = tk.Label(panel, text="", bg=theme.SOFT, fg="white",
+                                    font=theme.BADGE, padx=14, pady=2)
+        self.check_badge.pack(anchor="w", pady=(4, 2))
+        wrap = int(330 * theme.screen_factor(self))
+        self.check_details = tk.Label(panel, bg=theme.SOFT, fg=theme.TEXT, font=theme.NORMAL,
+                                      justify="left", wraplength=wrap, text=(
+                                          "Type a product with its size, e.g. 'Teer Sugar "
+                                          "1kg'. The model guesses a fair price from 40,000 "
+                                          "online prices."))
+        self.check_details.pack(anchor="w")
+
+    def show_all(self) -> None:
+        self.search_entry.delete(0, "end")
+        self.store_box.current(0)
+        self.category_box.current(0)
+        self.refresh_products()
+
+    def refresh_products(self) -> None:
+        clear_table(self.products_table)
+        if not self.online.has_data():
+            self.products_count.config(text=" ".join(self.online.problems))
+            return
+        found = self.online.search(self.search_entry.get(), self.store_box.get(),
+                                   self.category_box.get())
+        for index, row in enumerate(found.head(ONLINE_ROWS_SHOWN).itertuples()):
+            level = row.level if row.level in config.ALERT_LEVELS else "Normal"
+            pack = "-" if pd_missing(row.size_value) else f"{row.size_value:g} {row.size_unit}"
+            unit_price = ("-" if pd_missing(row.unit_price)
+                          else f"{row.unit_price:,.2f} / {row.base_unit}")
+            add_row(self.products_table, index, level=level, values=(
+                row.store, row.name, pack, f"{row.price:,.2f}", unit_price,
+                "-" if pd_missing(row.fair_price) else f"{row.fair_price:,.0f}",
+                row.level or "outlier",
+            ))
+        shown = min(len(found), ONLINE_ROWS_SHOWN)
+        self.products_count.config(
+            text=f"Showing {shown:,} of {len(found):,} products, by unit (kg, L, pieces), "
+                 f"cheapest per unit first. Fair price = the model's guess; "
+                 f"Watch / Spike = far above it.")
+
+    def refresh_staples(self) -> None:
+        clear_table(self.staples_table)
+        staples = self.online.staples
+        for index, (product_id, row) in enumerate(staples.iterrows()):
+            difference = row["online_vs_market_percent"]
+            add_row(self.staples_table, index, values=(
+                self.app.manager.product_name(product_id), row["unit"],
+                money(row["wfp_price"]), money(row["online_min"]), money(row["online_median"]),
+                "-" if pd_missing(difference) else f"{difference:+.0f}%",
+                row["cheapest_store"],
+            ))
+
+    def check_price(self) -> None:
+        self.check_details.config(text="Working... (the first check trains the model, "
+                                       "a few seconds)")
+        self.update_idletasks()
+        try:
+            result = self.online.check_price(self.check_name.get(), self.check_store.get(),
+                                             self.check_price_entry.get())
+        except BazarError as error:
+            self.check_badge.config(text="", bg=theme.SOFT)
+            self.check_details.config(text=str(error))
+            return
+        level = result["level"]
+        self.check_badge.config(text=level, bg=theme.BADGE_COLOURS[level])
+        self.check_details.config(text=(
+            f"Fair price Tk {result['fair_price']:,.0f}, yours Tk {result['price']:,.0f} "
+            f"({result['percent']:+.0f}%), z = {result['z']:.2f}\n"
+            f"{result['category']}, pack {result['size']}. "
+            f"Watch from z {config.ONLINE_WATCH_Z:g}, Spike from z {config.ONLINE_SPIKE_Z:g}."))
+
+
+def pd_missing(value) -> bool:
+    return value is None or value != value
 
 
 class EditDialog(tk.Toplevel):

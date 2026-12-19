@@ -273,35 +273,31 @@ Each group must submit:
 
 *Our note, not from the PDF.* Shasroi Bazar is the group's mid-term application: a Tkinter
 desktop app that tracks food prices around Dhaka, flags Normal / Watch / Spike prices and plans
-a weekly basket (see [README.md](README.md) and [docs/](docs/README.md)). This is where it
-stands against the final-term workflow, based on the code in this repository on 2026-12-19.
+a weekly basket (see [README.md](README.md) and [docs/](docs/README.md)). For the final term it
+was extended with **42,191 prices from four online shops** (Chaldal, Shwapno, Prince Bazar,
+Arogga) from [BD_Products_CSV](https://github.com/ALPHAMAN-0/BD_Products_CSV). The whole workflow
+is in `Shasroi_Bazar/final_term_analysis.ipynb`. Status on 2026-12-19:
 
-| Workflow step | What already exists | What is still missing |
-|---------------|---------------------|-----------------------|
-| 1. Problem Definition | Mid-term problem: families do not know whether a price is normal or too high, or which market is cheaper (`Shasroi_Bazar/docs/REPORT.md`) | Analytical questions for the extension |
-| 2. Data Collection | 759 WFP retail prices (10 products, 4 markets, 2024-01-15 to 2026-08-15) in `Shasroi_Bazar/data/dataset_prices.csv`, from HDX, licence CC BY-IGO; the user's own prices in `my_prices.csv`; the raw WFP file (about 34,000 rows) can be downloaded again | A written source description for the report |
-| 3. Data Understanding | NumPy statistics per product (count, mean, median, min, max, standard deviation) in `analytics.py` | A dataset overview: columns, data types, value ranges |
-| 4. EDA | None | Trends, distributions, relationships |
-| 5. Data Cleaning | `prepare_dataset.py` keeps retail BDT prices, 4 markets, 10 products, dates from 2024, drops duplicate (product, market, date) rows and skips non-numeric prices; `file_handler.py` skips bad CSV rows | Missing-value and outlier handling. Example: `my_prices.csv` holds an egg price of Tk 6000 per piece (record `M0003`), a clear data-quality issue |
-| 6. Visualization | None (no Matplotlib or Seaborn yet) | Charts |
-| 7. Modeling | Rule-based z-score alert (not machine learning) | Optional: a supervised or unsupervised method, with evaluation |
-| 8. Interpretation | None | Findings, limitations, link back to the price-alert problem |
-| Libraries | NumPy only (`Shasroi_Bazar/requirements.txt`) | Pandas, Matplotlib, Seaborn, Scikit-learn as needed |
+| Workflow step | Where it is done | Status |
+|---------------|------------------|--------|
+| 1. Problem Definition | Notebook §1: problem, 4 objectives, 6 analytical questions (Q1-Q6), link to the mid-term | Done |
+| 2. Data Collection | `data/online/raw/` (4 CSV files, 42,191 rows, collected 10-12 Nov 2026, source commit `0c1cbcd`) plus the mid-term WFP data; sources and terms in notebook §2 and the app README | Done |
+| 3. Data Understanding | Notebook §3: types, blanks, distinct values, price statistics per shop; `online_analysis.dataset_overview()` | Done |
+| 4. EDA | Notebook §4 (raw data: skew, typo, duplicates, unit spellings) and §6 (shops, categories, staples vs markets, same product in two shops, pack sizes, correlations) | Done |
+| 5. Data Cleaning | `online_data.py`: missing and non-numeric checks, 1,342 duplicates dropped, one Tk 800,000 typo dropped, units made the same, price per kg / litre / piece, 16 categories, the 10 staples matched, outliers flagged. Processed file `data/online/products_clean.csv` (40,848 rows) | Done |
+| 6. Visualization | 9 Matplotlib / Seaborn charts in `Shasroi_Bazar/figures/` | Done |
+| 7. Modeling | Supervised: fair-price model (Ridge + k-NN average), held-out products R² 0.66, `GroupKFold` CV R² 0.661 ± 0.006, typical error 31%, vs a baseline of R² 0.11. Unsupervised: k-means on product names (silhouette, ARI, purity) | Done |
+| 8. Interpretation | Notebook §8: answers to Q1-Q6, meaning for users, limitations, link to the price-alert problem | Done |
+| App extension | New **Online Shops** tab: search, staples vs WFP markets, price check with Normal / Watch / Spike (`online_manager.py`, `gui.py`) | Done |
+| Libraries | NumPy, pandas, Matplotlib, Seaborn, scikit-learn (`requirements.txt`) | Done |
+| Report (max 7 pages) | `Submission/` still holds only the **mid-term** report | **Missing** |
+| Presentation | `Submission/` still holds only the **mid-term** slides | **Missing** |
 
-Possible analytical questions that this data could answer (ideas only, not done yet):
-
-- How did the price of each product change from January 2024 to August 2026, and are there
-  seasonal patterns (for example onion, potato and green chilli)?
-- Is one market consistently cheaper than the others for each product?
-- Are perishable products really more volatile than the others? This would test the looser
-  alert limits used in the mid-term app.
-- Which products' prices move together (correlation)?
-- Can next month's price be predicted from past prices (supervised regression), and how
-  accurate is it?
-- Do products or markets fall into groups with similar price behaviour (clustering)?
-
-Known limits to mention in the interpretation: WFP collects prices about once a month; onion
-has only 21 rows and potato 26; the data ends in August 2026.
+Known limits (also in notebook §8): the online data is one snapshot (Nov 2026), so trends come
+only from the WFP data; WFP's newest month differs by product (onion Jan 2026, potato Feb 2026);
+online staples are often branded or premium packs, unlike WFP's coarse rice and loose items;
+only 21,660 of Arogga's 58,219 products were collected; some Chaldal sizes from picture names
+lose their decimal point.
 
 ---
 
@@ -311,28 +307,28 @@ Every requirement in the PDF, as a checklist.
 
 **Scope**
 
-- [ ] The project extends the group's mid-term application (not an unrelated project)
-- [ ] The extension is data-driven and produces meaningful insights
+- [x] The project extends the group's mid-term application (not an unrelated project)
+- [x] The extension is data-driven and produces meaningful insights
 
 **Data Science workflow (§1)**
 
-- [ ] Problem definition: problem, objectives and analytical questions
-- [ ] Data collection from the application, public datasets, APIs, surveys or other sources
-- [ ] Source of every dataset documented
-- [ ] Data understanding: structure, variables, data types, basic statistics
-- [ ] EDA: patterns, trends, distributions, relationships
-- [ ] Cleaning: missing values handled
-- [ ] Cleaning: duplicates handled
-- [ ] Cleaning: inconsistent data handled
-- [ ] Cleaning: other data-quality issues handled
-- [ ] Visualizations with Matplotlib, Seaborn or another suitable tool
-- [ ] Analytical modeling (supervised or unsupervised) where appropriate, with evaluation; or a
+- [x] Problem definition: problem, objectives and analytical questions
+- [x] Data collection from the application, public datasets, APIs, surveys or other sources
+- [x] Source of every dataset documented
+- [x] Data understanding: structure, variables, data types, basic statistics
+- [x] EDA: patterns, trends, distributions, relationships
+- [x] Cleaning: missing values handled (checked: none in name or price; missing pack sizes kept as NaN)
+- [x] Cleaning: duplicates handled
+- [x] Cleaning: inconsistent data handled
+- [x] Cleaning: other data-quality issues handled
+- [x] Visualizations with Matplotlib, Seaborn or another suitable tool
+- [x] Analytical modeling (supervised or unsupervised) where appropriate, with evaluation; or a
       clear reason why analysis and visualization alone fit the problem
-- [ ] Interpretation: findings, insights, limitations, link to the original problem
+- [x] Interpretation: findings, insights, limitations, link to the original problem
 
 **Libraries (§2)**
 
-- [ ] Suitable libraries chosen from NumPy, Pandas, Matplotlib, Seaborn, Scikit-learn (or other
+- [x] Suitable libraries chosen from NumPy, Pandas, Matplotlib, Seaborn, Scikit-learn (or other
       relevant tools)
 
 **Presentation (§3)**
@@ -348,16 +344,16 @@ Every requirement in the PDF, as a checklist.
 
 **Code quality (§4)**
 
-- [ ] Code is organized
-- [ ] Results are reproducible from the submitted code and data
+- [x] Code is organized
+- [x] Results are reproducible from the submitted code and data
 
 **Submission (§5, §6)**
 
 - [ ] Project report, maximum 7 pages: project, data source, processing, analysis,
       visualizations, findings, methodology
-- [ ] All Python source files or notebooks needed to run the project
-- [ ] Dataset(s) with sources clearly identified
-- [ ] Processed dataset included where applicable
+- [x] All Python source files or notebooks needed to run the project
+- [x] Dataset(s) with sources clearly identified
+- [x] Processed dataset included where applicable
 - [ ] Submitted by 19 December 2026
 - [ ] Ready to present on the assigned date (Section B: 20 December 2026, Section C:
       21 December 2026)
