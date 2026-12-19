@@ -1,5 +1,5 @@
 #!/bin/bash
-# Xvnc (memory te screen) -> openbox (window) -> main.py (app) -> websockify (browser e dekhay)
+# Xvnc (memory te screen) -> openbox (window) -> run_app.py (app) -> websockify (browser e dekhay)
 export DISPLAY=:1
 rm -f /tmp/.X1-lock /tmp/.X11-unix/X1
 
@@ -17,7 +17,7 @@ done
 openbox --config-file /opt/web/openbox.xml &
 
 while true; do
-    python main.py
+    python /opt/web/run_app.py
     echo "The app closed. Starting it again."
     sleep 1
 done &

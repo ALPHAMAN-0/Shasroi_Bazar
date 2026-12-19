@@ -1,0 +1,11 @@
+# Render e ei file diye website banano jay (New > Blueprint)
+services:
+  - type: web
+    runtime: docker
+    name: shasroi-bazar
+    plan: free
+    region: singapore
+    healthCheckPath: /
+    envVars:
+      - key: DATABASE_URL     # Neon er link; Render e likhte hoy, git e na
+        sync: false

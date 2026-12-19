@@ -1,0 +1,2 @@
+# Shudhu website er jonno (Neon database)
+psycopg[binary]>=3.2
