@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Shasroi Bazar - live demo</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #eef2f5; color: #1f2933;
+               font: 14px/1.4 "Segoe UI", system-ui, sans-serif; }
+  body { display: flex; flex-direction: column; }
+  #screen { flex: 1; min-height: 0; }
+  #status { position: fixed; inset: 0; display: grid; place-items: center; font-size: 18px;
+            pointer-events: none; }
+  #status:empty { display: none; }
+  footer { padding: 6px 12px; text-align: center; background: #17574a; color: #fff; }
+  footer a { color: #fff; }
+</style>
+</head>
+<body>
+<div id="screen"></div>
+<div id="status" role="status">Opening Shasroi Bazar...</div>
+<footer>Shared live demo: everyone here sees and controls the same window, so please do not type
+  anything private. <a href="vnc.html?autoconnect=true&amp;resize=scale">On a phone? Use the version
+  with a keyboard button.</a></footer>
+<script type="module">
+  import RFB from './core/rfb.js';
+
+  const screen = document.getElementById('screen');
+  const status = document.getElementById('status');
+  const address = new URL('websockify', location.href);
+  address.protocol = location.protocol === 'https:' ? 'wss:' : 'ws:';
+
+  function connect() {
+    const rfb = new RFB(screen, address.href);
+    rfb.scaleViewport = true;
+    rfb.background = '#eef2f5';
+    rfb.addEventListener('connect', () => { status.textContent = ''; rfb.focus(); });
+    rfb.addEventListener('disconnect', () => {
+      status.textContent = 'Connection lost. Trying again...';
+      setTimeout(connect, 3000);
+    });
+  }
+  connect();
+</script>
+</body>
+</html>
