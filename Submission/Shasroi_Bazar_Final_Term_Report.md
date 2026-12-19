@@ -68,7 +68,7 @@ bell-shaped, so all price analysis uses the log price.
 
 | Issue found | How it was handled |
 |---|----------|
-| Missing values | None in name or price. 16,368 rows (mostly medicines) have no pack size: kept, size left empty, and the model is told `has_size = 0`. |
+| Missing values | None in name or price. 17,601 rows (mostly medicines) have no pack size: kept, size left empty, and the model is told `has_size = 0`. |
 | Duplicates | **1,342 exact repeats** (same shop, name, size and price) dropped. Same product with a different price (two Prince Bazar branches, medicine strengths) is kept on purpose and counted in `name_repeats`. |
 | Inconsistent units | The same unit was written up to six ways (`gm`, `g`, `GM`, `gr`, `Ltr`, `liter`...). One pattern reads every spelling and converts to kg, litre or piece. Chaldal sizes come from the picture's file name. |
 | Price error | One exercise book at Tk 800,000 dropped as a typing error (above the app's limit of Tk 100,000). Real expensive medicines are kept. |
