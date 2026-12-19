@@ -132,6 +132,56 @@ def make_trap_savings(count: int = 120) -> pd.DataFrame:
     return pd.DataFrame(rows)
 
 
+class TestDataUnderstanding(unittest.TestCase):
+    def setUp(self):
+        self.data = pd.DataFrame({
+            "store": ["Chaldal", "Chaldal", "Chaldal", "Shwapno"],
+            "category": ["Soap", "Sugar", "Sugar", "Sugar"],
+            "price": [60.0, 10.0, 20.0, 40.0],
+            "size_unit": [None, "kg", "kg", "kg"],
+            "is_promo": [False, True, False, False],
+            "is_outlier": [True, False, False, False],
+        })
+
+    def test_overview_counts_filled_and_missing_values(self):
+        table = online_analysis.dataset_overview(self.data).set_index("column")
+        self.assertEqual(list(table.index), list(self.data.columns))
+        self.assertEqual(table.loc["price", "type"], "float64")
+        size = table.loc["size_unit"]
+        self.assertEqual((size["filled"], size["missing"], size["distinct"]), (3, 1, 1))
+        self.assertEqual(size["example"], "kg")
+
+    def test_overview_accepts_an_empty_column(self):
+        table = online_analysis.dataset_overview(pd.DataFrame({"note": [None, None]}))
+        self.assertEqual(table.loc[0, "missing"], 2)
+        self.assertTrue(pd.isna(table.loc[0, "example"]))
+
+    def test_store_summary_numbers(self):
+        table = online_analysis.store_summary(self.data)
+        chaldal = table.loc["Chaldal"]
+        self.assertEqual(chaldal["products"], 3)
+        self.assertEqual(chaldal["mean_price"], 30.0)
+        self.assertEqual(chaldal["median_price"], 20.0)
+        self.assertEqual((chaldal["min_price"], chaldal["max_price"]), (10.0, 60.0))
+        self.assertEqual(chaldal["with_pack_size"], 66.7)
+        self.assertEqual(chaldal["on_promotion"], 33.3)
+        self.assertEqual(chaldal["outliers"], 1)
+
+    def test_store_summary_keeps_all_four_shops(self):
+        table = online_analysis.store_summary(self.data)
+        self.assertEqual(tuple(table.index), online_analysis.STORES)
+        self.assertTrue(pd.isna(table.loc["Arogga", "products"]))
+
+    def test_category_summary_puts_the_biggest_first(self):
+        table = online_analysis.category_summary(self.data)
+        self.assertEqual(list(table.index), ["Sugar", "Soap"])
+        sugar = table.loc["Sugar"]
+        self.assertEqual((sugar["products"], sugar["stores"]), (3, 2))
+        self.assertEqual((sugar["q1"], sugar["median_price"], sugar["q3"]), (15.0, 20.0, 30.0))
+        self.assertEqual(sugar["max_price"], 40.0)
+        self.assertEqual(list(table["share_percent"]), [75.0, 25.0])
+
+
 class TestPackTrapClassifier(unittest.TestCase):
     def setUp(self):
         self.data = make_products()
