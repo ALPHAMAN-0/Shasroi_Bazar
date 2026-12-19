@@ -3,8 +3,10 @@ import tempfile
 import unittest
 from pathlib import Path
 
+import numpy as np
 import pandas as pd
 
+import config
 import online_data
 
 
@@ -152,6 +154,33 @@ class TestLoadRaw(unittest.TestCase):
             (folder / "chaldal.csv").write_text("name\nTeer Sugar\n", encoding="utf-8")
             with self.assertRaisesRegex(ValueError, "chaldal.csv is missing the columns"):
                 online_data.load_raw(folder)
+
+
+class TestOutliers(unittest.TestCase):
+    def flag_prices(self, prices: list) -> list:
+        log_prices = np.log(pd.Series(prices, dtype=float))
+        return online_data.robust_outliers(log_prices, config.ONLINE_OUTLIER_Z).tolist()
+
+    def flag_packs(self, staple_ids: list, unit_prices: list) -> list:
+        data = pd.DataFrame({"staple_id": staple_ids, "unit_price": unit_prices})
+        return online_data.unlikely_unit_price(data).tolist()
+
+    def test_very_high_and_very_low_prices_are_flagged(self):
+        self.assertEqual(self.flag_prices([100, 105, 110, 95, 90, 5000]), [False] * 5 + [True])
+        self.assertEqual(self.flag_prices([100, 105, 110, 95, 90, 2]), [False] * 5 + [True])
+
+    def test_no_spread_means_no_outlier(self):
+        self.assertEqual(self.flag_prices([50, 50, 50, 50, 900]), [False] * 5)
+
+    def test_staple_far_from_its_median_is_flagged(self):
+        self.assertEqual(self.flag_packs(["RICE"] * 6, [60.0] * 5 + [300.0]), [False] * 5 + [True])
+        self.assertEqual(self.flag_packs(["RICE"] * 6, [60.0] * 5 + [12.0]), [False] * 5 + [True])
+
+    def test_few_packs_are_not_judged(self):
+        self.assertEqual(self.flag_packs(["RICE"] * 4, [60.0] * 3 + [300.0]), [False] * 4)
+
+    def test_other_products_are_not_judged(self):
+        self.assertEqual(self.flag_packs(["RICE"] * 5 + [None], [60.0] * 5 + [300.0]), [False] * 6)
 
 
 if __name__ == "__main__":
