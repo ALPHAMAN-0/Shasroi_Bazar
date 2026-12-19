@@ -1,8 +1,14 @@
+import queue
+import textwrap
+import threading
 import tkinter as tk
 from datetime import date
 from tkinter import messagebox, simpledialog, ttk
 
+from PIL import ImageTk
+
 import config
+import online_photos
 import theme
 from manager import BazarManager
 from online_manager import OnlinePrices
@@ -10,6 +16,10 @@ from validators import BazarError
 
 ALL_PRODUCTS = "All products"
 ONLINE_ROWS_SHOWN = 400
+PHOTO_WIDTH = 200                 # the photo box: wide enough for a 2-line name
+PHOTO_HEIGHT = 125                # and low enough to fit next to the 7-row table
+PHOTO_POLL_MS = 100
+PHOTO_HINT = "Click a product to see its photo."
 WINDOW_WIDTH = 1180
 WINDOW_HEIGHT = 760
 TASKBAR_ROOM = 100
@@ -646,6 +656,10 @@ class OnlineTab(ttk.Frame):
         super().__init__(notebook, padding=14)
         self.app = app
         self.online = app.online
+        self.shown_products = []        # the rows of the products table, in table order
+        self.photo_wanted = None        # the photo file of the product clicked last
+        self.photo_image = None         # keeps the shown picture alive (Tk needs a reference)
+        self.photo_results = queue.Queue()
         self.columnconfigure(0, weight=3)
         self.columnconfigure(1, weight=2)
         self.rowconfigure(1, weight=3)
@@ -682,15 +696,40 @@ class OnlineTab(ttk.Frame):
                    command=self.refresh_products).pack(side="left")
         ttk.Button(top, text="Show all", command=self.show_all).pack(side="left", padx=8)
 
-        table_frame = ttk.Frame(self)
-        table_frame.grid(row=1, column=0, columnspan=2, sticky="nsew")
+        table_row = ttk.Frame(self)
+        table_row.grid(row=1, column=0, columnspan=2, sticky="nsew")
+        table_frame = ttk.Frame(table_row)
+        table_frame.pack(side="left", fill="both", expand=True)
         self.products_table = make_table(table_frame, [
             ("store", "Store", 85), ("name", "Product", 330), ("pack", "Pack", 70),
             ("price", "Price (Tk)", 70), ("unit_price", "Tk per unit", 90),
             ("fair", "Fair price", 75), ("level", "Level", 60),
         ], height=7)
+        self.products_table.bind("<<TreeviewSelect>>", lambda event: self.show_photo())
+        self.build_photo_panel(table_row)
         self.products_count = ttk.Label(self, text="", style="Muted.TLabel")
         self.products_count.grid(row=2, column=0, columnspan=2, sticky="w", pady=(4, 8))
+
+    def build_photo_panel(self, parent) -> None:
+        """The clicked product's photo, next to the products table."""
+        panel = soft_panel(parent)
+        panel.configure(padx=12, pady=8)
+        panel.pack(side="right", fill="y", padx=(12, 0), pady=(6, 0))
+        panel_title(panel, "Product photo")
+        factor = theme.screen_factor(self)
+        box_width = int(PHOTO_WIDTH * factor)
+        self.photo_size = int(PHOTO_HEIGHT * factor)     # the photo fits a square this big
+        box = tk.Frame(panel, bg="white", width=box_width, height=self.photo_size,
+                       highlightthickness=1, highlightbackground=theme.BORDER)
+        box.pack(pady=(6, 4))
+        box.pack_propagate(False)       # the box keeps its size, whatever it shows
+        self.photo_label = tk.Label(box, bg="white", fg=theme.MUTED, font=theme.SMALL,
+                                    wraplength=box_width - 16, text=PHOTO_HINT)
+        self.photo_label.pack(fill="both", expand=True)
+        self.photo_caption = tk.Label(panel, bg=theme.SOFT, fg=theme.TEXT, font=theme.SMALL,
+                                      justify="left", anchor="w", wraplength=box_width,
+                                      width=1, text="")
+        self.photo_caption.pack(fill="x")
 
     def build_staples(self) -> None:
         frame = ttk.Frame(self)
@@ -749,17 +788,21 @@ class OnlineTab(ttk.Frame):
 
     def refresh_products(self) -> None:
         clear_table(self.products_table)
+        self.shown_products = []
+        self.photo_wanted = None
+        self.show_photo_message(PHOTO_HINT)
         if not self.online.has_data():
             self.products_count.config(text=" ".join(self.online.problems))
             return
         found = self.online.search(self.search_entry.get(), self.store_box.get(),
                                    self.category_box.get())
-        for index, row in enumerate(found.head(ONLINE_ROWS_SHOWN).itertuples()):
+        self.shown_products = list(found.head(ONLINE_ROWS_SHOWN).itertuples())
+        for index, row in enumerate(self.shown_products):
             level = row.level if row.level in config.ALERT_LEVELS else "Normal"
             pack = "-" if pd_missing(row.size_value) else f"{row.size_value:g} {row.size_unit}"
             unit_price = ("-" if pd_missing(row.unit_price)
                           else f"{row.unit_price:,.2f} / {row.base_unit}")
-            add_row(self.products_table, index, level=level, values=(
+            add_row(self.products_table, index, row_id=str(index), level=level, values=(
                 row.store, row.name, pack, f"{row.price:,.2f}", unit_price,
                 "-" if pd_missing(row.fair_price) else f"{row.fair_price:,.0f}",
                 row.level or "outlier",
@@ -769,6 +812,72 @@ class OnlineTab(ttk.Frame):
             text=f"Showing {shown:,} of {len(found):,} products, by unit (kg, L, pieces), "
                  f"cheapest per unit first. Fair price = the model's guess; "
                  f"Watch / Spike = far above it.")
+
+    def selected_product(self):
+        row_id = selected_id(self.products_table)
+        return None if row_id is None else self.shown_products[int(row_id)]
+
+    def show_photo(self) -> None:
+        """Show the clicked product's photo: from disk, or downloaded once in the background."""
+        product = self.selected_product()
+        if product is None:
+            return
+        name = textwrap.shorten(product.name, width=56, placeholder="...")
+        self.photo_caption.config(text=f"{name}\n{product.store}, Tk {product.price:,.2f}")
+        try:
+            path = online_photos.local_file(product.store, product.image_path)
+        except online_photos.PhotoError as error:
+            self.photo_wanted = None
+            self.show_photo_message(str(error))
+            return
+        self.photo_wanted = path
+        if path.exists():
+            self.draw_photo(path)
+            return
+        self.show_photo_message("Downloading the photo...")
+        threading.Thread(target=self.download_photo, daemon=True,
+                         args=(product.store, product.image_path, path)).start()
+        self.after(PHOTO_POLL_MS, self.poll_photo)
+
+    def download_photo(self, store: str, image_path: str, path) -> None:
+        """Runs in a helper thread, so the window does not freeze. It must not touch any
+        widget (Tk is not thread-safe): it only puts the result in the queue."""
+        try:
+            online_photos.fetch_photo(store, image_path)
+            self.photo_results.put((path, ""))
+        except online_photos.PhotoError as error:
+            self.photo_results.put((path, str(error)))
+        except Exception as error:      # never leave poll_photo waiting forever
+            self.photo_results.put((path, f"The photo could not be shown: {error}"))
+
+    def poll_photo(self) -> None:
+        """Check (on the window's own thread) whether a download has finished."""
+        try:
+            path, error = self.photo_results.get_nowait()
+        except queue.Empty:
+            self.after(PHOTO_POLL_MS, self.poll_photo)
+            return
+        if path != self.photo_wanted:
+            return                      # another product was clicked in the meantime
+        if error:
+            self.show_photo_message(error)
+        else:
+            self.draw_photo(path)
+
+    def draw_photo(self, path) -> None:
+        try:
+            picture = online_photos.load_photo(path, self.photo_size)
+        except online_photos.PhotoError as error:
+            self.show_photo_message(str(error))
+            return
+        self.photo_image = ImageTk.PhotoImage(picture, master=self)
+        self.photo_label.config(image=self.photo_image, text="")
+
+    def show_photo_message(self, text: str) -> None:
+        self.photo_label.config(image="", text=text)
+        self.photo_image = None
+        if text == PHOTO_HINT:
+            self.photo_caption.config(text="")
 
     def refresh_staples(self) -> None:
         clear_table(self.staples_table)

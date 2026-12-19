@@ -3,6 +3,7 @@ pandas>=2.1
 matplotlib>=3.8
 seaborn>=0.13
 scikit-learn>=1.3
+pillow>=10.0       # product photos in the Online Shops tab (.webp)
 
 # Only to open and re-run final_term_analysis.ipynb
 jupyter

@@ -28,3 +28,6 @@ __pycache__/
 *.pyc
 .venv/
 .ipynb_checkpoints/
+
+# The video build files stay on this laptop only (scripts, assets and large renders)
+video/

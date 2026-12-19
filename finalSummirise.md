@@ -189,7 +189,7 @@ flowchart LR
 
 1. **Read** every file as text first, so nothing is lost before it is checked.
 2. **Tidy text:** same spaces, same quote marks, same letter forms.
-3. **Missing values:** checked. There are none in name or price. 16,368 rows (mostly medicines)
+3. **Missing values:** checked. There are none in name or price. 17,601 rows (mostly medicines)
    have no pack size. They are kept, and the model is told `has_size = 0`.
 4. **Pack size:** one pattern reads every way of writing a unit (`gm`, `g`, `GM`, `gr`, `Ltr`,
    `liter`...) and turns it into kg, litre or piece. Chaldal's size comes from the picture's file name.
@@ -256,6 +256,31 @@ sequenceDiagram
 
 The words are the same as in the mid-term app: **Watch** from z = 1 (about 60% above the fair
 price) and **Spike** from z = 2 (about 2.5 times the fair price).
+
+### Flow 4b: seeing a product's photo (added 19 Dec 2026)
+
+Every online product has a photo in the source repository (BD_Products_CSV, about 2.2 GB for
+the four shops). The photos are **not** copied into the project: the app gets a photo only
+when it is needed.
+
+```mermaid
+flowchart LR
+    A[User clicks a product<br/>in the Online Shops tab] --> B{Photo already in<br/>data/online/images/?}
+    B -- yes --> D[Show the photo]
+    B -- no --> C[Download it once from<br/>BD_Products_CSV, in the background]
+    C -- worked --> E[Check it is a real picture,<br/>save it] --> D
+    C -- no internet --> F[Show: check the internet connection]
+```
+
+- The code is in `online_photos.py` (find, download, check and shrink a photo) and in the
+  photo box of the Online Shops tab (`gui.py`). Pillow opens the `.webp` files.
+- The download runs in a helper thread, so the window never freezes. Only the main thread
+  touches the window (Tkinter is not thread-safe).
+- `python online_photos.py Chaldal` downloads a whole shop in advance (3,374 photos, 130 MB),
+  so the demo needs no internet. All Chaldal photos are already downloaded on this laptop.
+- The photo folder is in `.gitignore`: the photos belong to the shops.
+- One Chaldal photo is 193 megapixels; Pillow refuses it on purpose (protection against giant
+  images), so the app says "The photo is too large to show" for that product.
 
 ### Flow 5: training the bigger-pack trap classifier (Q7, new)
 
@@ -396,6 +421,7 @@ pip install -r requirements.txt
 python online_data.py        # raw files -> data/online/products_clean.csv
 python online_analysis.py    # tables, 10 charts, all 8 models (about one minute)
 python main.py               # the app, with the Online Shops tab
+python online_photos.py Chaldal   # optional: a shop's product photos, for use without internet
 ```
 
 Or open `final_term_analysis.ipynb` and choose **Run All** (about one minute).
@@ -404,8 +430,11 @@ Tests (all but the window tests):
 
 ```bash
 python -m unittest tests.test_analytics tests.test_manager tests.test_models \
-    tests.test_validators tests.test_online_data tests.test_online_analysis
+    tests.test_validators tests.test_online_data tests.test_online_analysis \
+    tests.test_online_photos
 ```
+
+All tests, with the window tests: `python -m unittest discover -s tests -t .` (101 tests).
 
 Rebuild the report (from `Submission/`, needs pandoc and LibreOffice):
 
