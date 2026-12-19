@@ -204,6 +204,15 @@ class TestTooLittleData(unittest.TestCase):
         table = online_analysis.size_price_correlation(self.make_packs(30))
         self.assertEqual(table.iloc[0].tolist(), ["Pulses", 30, -1.0])
 
+    def test_products_with_one_size_give_an_empty_trap_table(self):
+        data = make_products()
+        savings = online_analysis.pack_size_savings(data)
+        self.assertTrue(savings.empty)
+        self.assertIn("saving_percent", savings.columns)
+        traps = online_analysis.pack_trap_table(data)
+        self.assertTrue(traps.empty)
+        self.assertIn("is_trap", traps.columns)
+
 
 class TestPackTrapClassifier(unittest.TestCase):
     def setUp(self):

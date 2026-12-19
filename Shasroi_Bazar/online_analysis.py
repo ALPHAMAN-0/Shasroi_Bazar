@@ -216,7 +216,10 @@ def pack_size_savings(data: pd.DataFrame) -> pd.DataFrame:
             "base_name": base_name, "sizes": int(group["quantity"].nunique()),
             "small_promo": bool(small["is_promo"]), "large_promo": bool(large["is_promo"]),
         })
-    return pd.DataFrame(rows)
+    columns = ["store", "product", "category", "unit", "small_size", "large_size",
+               "small_unit_price", "large_unit_price", "size_ratio", "saving_percent",
+               "base_name", "sizes", "small_promo", "large_promo"]
+    return pd.DataFrame(rows, columns=columns)
 
 
 def size_price_correlation(data: pd.DataFrame) -> pd.DataFrame:
