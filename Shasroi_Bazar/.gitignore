@@ -10,6 +10,9 @@ reports/
 # The big raw WFP file - download it again if needed (see README)
 data/raw/
 
+# Product photos: downloaded from BD_Products_CSV when needed (they belong to the shops)
+data/online/images/
+
 # Editors and tools
 .vscode/
 .idea/

@@ -12,7 +12,11 @@ and the processed files the code makes from them. The code reads the file paths 
 
 The crawlers followed each site's `robots.txt`, sent one request at a time with at least one
 second between requests, and did not log in. Only the four CSV files were copied from
-BD_Products_CSV, unchanged; its product pictures (about 1.9 GB) are not needed.
+BD_Products_CSV, unchanged. Its product photos (about 2.2 GB, one `.webp` per product) are not
+copied: the app downloads a photo from the same commit the first time a product is clicked in the
+Online Shops tab, and keeps it in `online/images/<shop folder>/`. That folder is in `.gitignore`,
+because the photos belong to the shops. `python online_photos.py Chaldal` (or `all`) downloads
+the photos of whole shops in advance.
 
 ## Raw data (never changed by the code)
 
@@ -55,7 +59,7 @@ the HDX page above into `data/raw/` and run `python prepare_dataset.py` to rebui
 | `has_bangla` | true/false | The name has Bangla letters |
 | `name_repeats` | number | How many rows of the same shop have the same `product_key` (two branches or strengths) |
 | `is_outlier` | true/false | The price is far from its category (robust z-score above 3.5) or a staple's price per kg is far from the staple's median; kept but left out of comparisons and models |
-| `image_path` | text | The picture's file name, from the source |
+| `image_path` | text | The photo's file name in the source (`images/<name>.webp`); the app uses it to find and download the photo |
 
 ## Files the app writes
 

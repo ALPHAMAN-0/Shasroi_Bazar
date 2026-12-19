@@ -27,7 +27,7 @@ The interface uses Tkinter; the maths uses NumPy, pandas and scikit-learn.
 | Records | See all prices, search by product, market, date or ID, filter by product, edit or delete your own prices. |
 | Statistics | Count, mean, median, min, max and standard deviation per product, the cheapest market, all Watch/Spike prices, set a reference price, save a `.txt` report. |
 | My Basket | Make a shopping list, see the cost at each market, the cheapest "split" plan and your budget status. |
-| Online Shops | Search 40,848 online products (cheapest per kg / litre / piece first), see the ten staples next to the WFP market prices, and check any online price against the model's fair price (**Normal**, **Watch** or **Spike**). |
+| Online Shops | Search 40,848 online products (cheapest per kg / litre / piece first), see the ten staples next to the WFP market prices, check any online price against the model's fair price (**Normal**, **Watch** or **Spike**), and click a product to see its photo. |
 
 Four summary cards at the top always show how many prices you have, how many
 are Spike, what your basket costs and how much of your budget it uses.
@@ -187,7 +187,8 @@ table and chart, is in **`final_term_analysis.ipynb`**.
 | Source | [BD_Products_CSV](https://github.com/ALPHAMAN-0/BD_Products_CSV), commit `0c1cbcd` (21 Nov 2026) |
 | Shops | Chaldal (3,374 rows, 10 Nov 2026), Shwapno (9,366, 11 Nov), Prince Bazar (7,791, 11 Nov), Arogga (21,660, 11-12 Nov) |
 | Columns | `name`, `price` (Tk), `image_path` |
-| Raw copy | `data/online/raw/` (the CSV files only; the 1.9 GB of pictures are not needed) |
+| Raw copy | `data/online/raw/` (the CSV files only) |
+| Photos | Not copied (about 2.2 GB). The app downloads a product's photo the first time it is clicked and keeps it in `data/online/images/` (not in git). `python online_photos.py Chaldal` downloads a whole shop in advance, so the demo needs no internet. |
 | Processed | `data/online/products_clean.csv` |
 | Terms | The shops' terms limit copying; the data is used only for this course project. |
 | Details | Every dataset, its source, licence and columns: [`data/README.md`](data/README.md) |
@@ -199,6 +200,7 @@ pip install -r requirements.txt
 python online_data.py        # raw files -> data/online/products_clean.csv (a few seconds)
 python online_analysis.py    # tables, figures/, all 8 models and the price check (about one minute)
 python main.py               # the app, with the new Online Shops tab
+python online_photos.py Chaldal   # optional: the shop's 3,374 product photos (130 MB) for offline use
 ```
 
 Or open `final_term_analysis.ipynb` and run all cells (about one minute).

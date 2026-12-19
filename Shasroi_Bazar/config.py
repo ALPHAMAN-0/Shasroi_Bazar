@@ -47,3 +47,11 @@ ONLINE_UNIT_RATIO = 2.5
 ONLINE_PRICE_CHECK_FILE = ONLINE_FOLDER / "price_check.csv"
 ONLINE_MAX_LITRES = 50
 ONLINE_MAX_KG = 100
+
+# Product photos (Online Shops tab): they stay in the source repository and are downloaded the
+# first time a product is opened, then kept in ONLINE_PHOTO_FOLDER (not part of git).
+ONLINE_PHOTO_FOLDER = ONLINE_FOLDER / "images"
+ONLINE_PHOTO_SOURCE = ("https://raw.githubusercontent.com/ALPHAMAN-0/BD_Products_CSV/"
+                       "0c1cbcd98070cc9fc289180e17d75c82beb6db03")
+ONLINE_PHOTO_TIMEOUT = 10
+ONLINE_PHOTO_MAX_BYTES = 5_000_000
