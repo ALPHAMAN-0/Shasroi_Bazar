@@ -1857,7 +1857,7 @@ product_key হলো নামের শব্দ আর pack size দিয়
 
 ### pack_size_savings(): বড় প্যাকে কি সাশ্রয়?
 
-[`Shasroi_Bazar/online_analysis.py`, lines 196-216](Shasroi_Bazar/online_analysis.py#L196-L216) (important lines: 202, 205, 206, 212)
+[`Shasroi_Bazar/online_analysis.py`, lines 199-222](Shasroi_Bazar/online_analysis.py#L199-L222) (important lines: 205, 208, 209, 215)
 
 ```python
 def pack_size_savings(data: pd.DataFrame) -> pd.DataFrame:
@@ -1880,7 +1880,10 @@ def pack_size_savings(data: pd.DataFrame) -> pd.DataFrame:
             "base_name": base_name, "sizes": int(group["quantity"].nunique()),
             "small_promo": bool(small["is_promo"]), "large_promo": bool(large["is_promo"]),
         })
-    return pd.DataFrame(rows)
+    columns = ["store", "product", "category", "unit", "small_size", "large_size",
+               "small_unit_price", "large_unit_price", "size_ratio", "saving_percent",
+               "base_name", "sizes", "small_promo", "large_promo"]
+    return pd.DataFrame(rows, columns=columns)
 ```
 
 একই দোকান, নাম আর unit এর product এক group এ, যদি অন্তত 2টা size থাকে। সবচেয়ে ছোট আর বড় প্যাকের প্রতি unit দাম মিলিয়ে saving_percent বের হয়।
@@ -1899,7 +1902,7 @@ numeric_correlations() Spearman correlation দেয়, যা rank দেখ�
 
 ### plot_ function: Matplotlib + Seaborn
 
-[`Shasroi_Bazar/online_analysis.py`, lines 600-620](Shasroi_Bazar/online_analysis.py#L600-L620) (important lines: 601, 608, 616)
+[`Shasroi_Bazar/online_analysis.py`, lines 607-627](Shasroi_Bazar/online_analysis.py#L607-L627) (important lines: 608, 615, 623)
 
 ```python
 def setup_charts() -> None:
@@ -1961,7 +1964,7 @@ Feature হলো মডেলকে দেওয়া তথ্য, আর tar
 
 ### Feature টেবিল: model_table()
 
-[`Shasroi_Bazar/online_analysis.py`, lines 246-261](Shasroi_Bazar/online_analysis.py#L246-L261) (important lines: 248, 251, 252, 261)
+[`Shasroi_Bazar/online_analysis.py`, lines 253-268](Shasroi_Bazar/online_analysis.py#L253-L268) (important lines: 255, 258, 259, 268)
 
 ```python
 def model_table(data: pd.DataFrame) -> pd.DataFrame:
@@ -1986,7 +1989,7 @@ model_table() 7টা feature বানায়: নাম, store, category, un
 
 ### Ridge regression: make_price_model()
 
-[`Shasroi_Bazar/online_analysis.py`, lines 264-274](Shasroi_Bazar/online_analysis.py#L264-L274) (important lines: 266, 268, 271, 274)
+[`Shasroi_Bazar/online_analysis.py`, lines 271-281](Shasroi_Bazar/online_analysis.py#L271-L281) (important lines: 273, 275, 278, 281)
 
 ```python
 def make_price_model(use_characters: bool = True, alpha: float = 1.0) -> Pipeline:
@@ -2006,7 +2009,7 @@ TF-IDF নামের শব্দকে সংখ্যায় বদলা�
 
 ### k-nearest neighbours: মিল আছে এমন নাম
 
-[`Shasroi_Bazar/online_analysis.py`, lines 292-300](Shasroi_Bazar/online_analysis.py#L292-L300) (important lines: 295, 299, 300)
+[`Shasroi_Bazar/online_analysis.py`, lines 299-307](Shasroi_Bazar/online_analysis.py#L299-L307) (important lines: 302, 306, 307)
 
 ```python
 def make_neighbours_model(neighbours: int = 5) -> Pipeline:
@@ -2024,7 +2027,7 @@ k-NN নতুন product-এর সাথে নামে সবচেয়ে
 
 ### চূড়ান্ত মডেল: PriceModel
 
-[`Shasroi_Bazar/online_analysis.py`, lines 303-320](Shasroi_Bazar/online_analysis.py#L303-L320) (important lines: 312, 313, 317, 320)
+[`Shasroi_Bazar/online_analysis.py`, lines 310-327](Shasroi_Bazar/online_analysis.py#L310-L327) (important lines: 319, 320, 324, 327)
 
 ```python
 class PriceModel:
@@ -2051,7 +2054,7 @@ PriceModel-এ Ridge শেখে পুরো log price, আর k-NN শেখ�
 
 ### Random forest: কেন পিছিয়ে পড়ল
 
-[`Shasroi_Bazar/online_analysis.py`, lines 277-289](Shasroi_Bazar/online_analysis.py#L277-L289) (important lines: 280, 282, 287)
+[`Shasroi_Bazar/online_analysis.py`, lines 284-296](Shasroi_Bazar/online_analysis.py#L284-L296) (important lines: 287, 289, 294)
 
 ```python
 def make_forest_model(components: int = 100, trees: int = 150) -> Pipeline:
@@ -2073,7 +2076,7 @@ def make_forest_model(components: int = 100, trees: int = 150) -> Pipeline:
 
 ### Baseline আর ন্যায্য test split
 
-[`Shasroi_Bazar/online_analysis.py`, lines 337-355](Shasroi_Bazar/online_analysis.py#L337-L355) (important lines: 340, 350, 351, 352)
+[`Shasroi_Bazar/online_analysis.py`, lines 344-362](Shasroi_Bazar/online_analysis.py#L344-L362) (important lines: 347, 357, 358, 359)
 
 ```python
 def baseline_predict(train: pd.DataFrame, test: pd.DataFrame) -> np.ndarray:
@@ -2101,7 +2104,7 @@ Baseline একই store আর category-র median দামকেই অনু
 
 ### ভুল মাপার উপায়: price_errors()
 
-[`Shasroi_Bazar/online_analysis.py`, lines 323-334](Shasroi_Bazar/online_analysis.py#L323-L334) (important lines: 329, 332, 333)
+[`Shasroi_Bazar/online_analysis.py`, lines 330-341](Shasroi_Bazar/online_analysis.py#L330-L341) (important lines: 336, 339, 340)
 
 ```python
 def price_errors(actual: np.ndarray, predicted: np.ndarray) -> dict:
@@ -2141,7 +2144,7 @@ Baseline-এর R² মাত্র 0.11, সাধারণ ভুল 68%। �
 
 ### 5-fold GroupKFold cross-validation
 
-[`Shasroi_Bazar/online_analysis.py`, lines 390-406](Shasroi_Bazar/online_analysis.py#L390-L406) (important lines: 398, 399, 401)
+[`Shasroi_Bazar/online_analysis.py`, lines 397-413](Shasroi_Bazar/online_analysis.py#L397-L413) (important lines: 405, 406, 408)
 
 ```python
 def cross_validate(data: pd.DataFrame, folds: int = 5) -> tuple[pd.DataFrame, np.ndarray]:
@@ -2177,7 +2180,7 @@ cross_validate() GroupKFold দিয়ে 5 বার পরীক্ষা �
 
 ### run_all(): out-of-fold fair price থেকে CSV
 
-[`Shasroi_Bazar/online_analysis.py`, lines 834-838](Shasroi_Bazar/online_analysis.py#L834-L838) (important lines: 834, 835, 838)
+[`Shasroi_Bazar/online_analysis.py`, lines 841-845](Shasroi_Bazar/online_analysis.py#L841-L845) (important lines: 841, 842, 845)
 
 ```python
 results["cv"], out_of_fold = cross_validate(data)
@@ -2191,7 +2194,7 @@ cross_validate() প্রতিটা product এর দাম এমন মড
 
 ### price_check(): দাম বনাম fair price
 
-[`Shasroi_Bazar/online_analysis.py`, lines 424-433](Shasroi_Bazar/online_analysis.py#L424-L433) (important lines: 427, 428, 431, 432)
+[`Shasroi_Bazar/online_analysis.py`, lines 431-440](Shasroi_Bazar/online_analysis.py#L431-L440) (important lines: 434, 435, 438, 439)
 
 ```python
 def price_check(data: pd.DataFrame, out_of_fold: np.ndarray) -> pd.DataFrame:
@@ -2210,7 +2213,7 @@ log দাম থেকে log fair price বিয়োগ করলে হয
 
 ### robust_spread() আর price_level()
 
-[`Shasroi_Bazar/online_analysis.py`, lines 409-421](Shasroi_Bazar/online_analysis.py#L409-L421) (important lines: 412, 417, 419)
+[`Shasroi_Bazar/online_analysis.py`, lines 416-428](Shasroi_Bazar/online_analysis.py#L416-L428) (important lines: 419, 424, 426)
 
 ```python
 def robust_spread(residual) -> float:
@@ -2252,7 +2255,7 @@ Q7: বড় pack কি সবসময় প্রতি kg-তে সস্
 
 ### Label আর input: pack_trap_table()
 
-[`Shasroi_Bazar/online_analysis.py`, lines 440-459](Shasroi_Bazar/online_analysis.py#L440-L459) (important lines: 442, 445, 450, 458)
+[`Shasroi_Bazar/online_analysis.py`, lines 447-466](Shasroi_Bazar/online_analysis.py#L447-L466) (important lines: 449, 452, 457, 465)
 
 ```python
 savings = pack_size_savings(data) if savings is None else savings
@@ -2281,7 +2284,7 @@ pack_trap_table() সেইসব product নেয়, যা একই shop 2 
 
 ### চারটা মডেল: make_trap_models()
 
-[`Shasroi_Bazar/online_analysis.py`, lines 464-481](Shasroi_Bazar/online_analysis.py#L464-L481) (important lines: 467, 473, 477, 479)
+[`Shasroi_Bazar/online_analysis.py`, lines 471-488](Shasroi_Bazar/online_analysis.py#L471-L488) (important lines: 474, 480, 484, 486)
 
 ```python
 def inputs(scale: bool) -> ColumnTransformer:
@@ -2308,7 +2311,7 @@ Baseline DummyClassifier সবসময় বলে no trap। Logistic regres
 
 ### ন্যায্য পরীক্ষা: StratifiedGroupKFold
 
-[`Shasroi_Bazar/online_analysis.py`, lines 501-515](Shasroi_Bazar/online_analysis.py#L501-L515) (important lines: 503, 504, 512, 515)
+[`Shasroi_Bazar/online_analysis.py`, lines 508-522](Shasroi_Bazar/online_analysis.py#L508-L522) (important lines: 510, 511, 519, 522)
 
 ```python
 inputs = table[TRAP_GROUPS + TRAP_NUMBERS]
@@ -2332,7 +2335,7 @@ evaluate_trap_models() StratifiedGroupKFold দিয়ে 5 ভাগ কর�
 
 ### Score: ROC-AUC, recall, precision
 
-[`Shasroi_Bazar/online_analysis.py`, lines 517-526](Shasroi_Bazar/online_analysis.py#L517-L526) (important lines: 519, 523, 524, 525)
+[`Shasroi_Bazar/online_analysis.py`, lines 524-533](Shasroi_Bazar/online_analysis.py#L524-L533) (important lines: 526, 530, 531, 532)
 
 ```python
 rows.append({
@@ -2368,7 +2371,7 @@ Baseline-এর ROC-AUC 0.50, মানে নিছক আন্দাজ। Ra
 
 ### ব্যাখ্যা: tree-র নিয়ম আর importance
 
-[`Shasroi_Bazar/online_analysis.py`, lines 528-543](Shasroi_Bazar/online_analysis.py#L528-L543) (important lines: 532, 538, 539, 540)
+[`Shasroi_Bazar/online_analysis.py`, lines 535-550](Shasroi_Bazar/online_analysis.py#L535-L550) (important lines: 539, 545, 546, 547)
 
 ```python
 
@@ -2403,7 +2406,7 @@ details = {
 
 ### TF-IDF, SVD আর KMeans
 
-[`Shasroi_Bazar/online_analysis.py`, lines 552-566](Shasroi_Bazar/online_analysis.py#L552-L566) (important lines: 552, 555, 556, 565)
+[`Shasroi_Bazar/online_analysis.py`, lines 559-573](Shasroi_Bazar/online_analysis.py#L559-L573) (important lines: 559, 562, 563, 572)
 
 ```python
 groceries = data[(data["store"] != online_data.PHARMACY_STORE) & ~data["is_outlier"]]
@@ -2427,7 +2430,7 @@ Arogga আর outlier বাদ দিয়ে 19,177টা grocery product ন
 
 ### keyword category র সাথে মিলিয়ে দেখা
 
-[`Shasroi_Bazar/online_analysis.py`, lines 586-594](Shasroi_Bazar/online_analysis.py#L586-L594) (important lines: 587, 591, 592)
+[`Shasroi_Bazar/online_analysis.py`, lines 593-601](Shasroi_Bazar/online_analysis.py#L593-L601) (important lines: 594, 598, 599)
 
 ```python
 clusters = pd.DataFrame(rows).sort_values("products", ascending=False).set_index("cluster")
@@ -2510,7 +2513,7 @@ make_data_folder() একটা temporary folder-এ 3টা পণ্য আর
 
 ### উদাহরণ: search আর check_price-এর টেস্ট
 
-[`Shasroi_Bazar/tests/test_online_analysis.py`, lines 178-189](Shasroi_Bazar/tests/test_online_analysis.py#L178-L189) (important lines: 182, 183, 187, 188)
+[`Shasroi_Bazar/tests/test_online_analysis.py`, lines 260-271](Shasroi_Bazar/tests/test_online_analysis.py#L260-L271) (important lines: 264, 265, 269, 270)
 
 ```python
 def test_search_and_check_price(self):

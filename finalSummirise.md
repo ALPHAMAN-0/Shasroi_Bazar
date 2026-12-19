@@ -434,7 +434,7 @@ python -m unittest tests.test_analytics tests.test_manager tests.test_models \
     tests.test_online_photos
 ```
 
-All tests, with the window tests: `python -m unittest discover -s tests -t .` (101 tests).
+All tests, with the window tests: `python -m unittest discover -s tests -t .` (118 tests).
 
 Rebuild the report (from `Submission/`, needs pandoc and LibreOffice):
 
