@@ -1,21 +1,4 @@
-"""Load and clean the online shop prices (final-term extension).
-
-The data comes from the BD_Products_CSV repository: one products.csv per store
-(Chaldal, Shwapno, Prince Bazar, Arogga), collected 10-12 Nov 2026, with the columns
-name, price and image_path. This module turns the four raw files into one clean table:
-
-1. read every store and add a store column
-2. tidy the text (spaces, symbols, letter case)
-3. handle missing and non-numeric values
-4. drop exact duplicates
-5. make inconsistent units the same (gm, g, gr -> g; Ltr, liter -> L, and so on)
-6. flag price errors and outliers
-7. add new columns: pack size, unit price, category, promotion, staple product
-
-Run it on its own to write data/online/products_clean.csv:
-
-    python online_data.py
-"""
+"""Online shop er raw dam load kore clean table banai (final-term)."""
 
 import re
 import sys
@@ -35,7 +18,7 @@ STORE_FILES = {
 
 RAW_COLUMNS = ("name", "price", "image_path")
 
-# Pack sizes. Strength in mg (medicine) is not a pack size, so it is left out.
+# Pack size; medicine er mg strength pack size na
 UNIT_WORDS = {
     "kg": "kg", "kgs": "kg", "kilo": "kg",
     "g": "g", "gm": "g", "gms": "g", "gram": "g", "grams": "g", "gr": "g", "grm": "g",
@@ -50,14 +33,13 @@ SIZE_PATTERN = re.compile(
 MULTI_PACK_PATTERN = re.compile(r"(\d+)\s*[x×*]\s*(\d+(?:\.\d+)?)\s*(" +
                                 "|".join(sorted(UNIT_WORDS, key=len, reverse=True)) +
                                 r")(?![a-z])")
-# '100(±)10gm', '185(±65)gm' and '± 25 gm': the number after ± is how much the weight may
-# differ, not the pack size, so it is removed before the size is read.
+# '±' er porer number ojon er tolerance, pack size na, tai bad dei
 TOLERANCE_PATTERN = re.compile(
     r"\(\s*±\s*\)\s*\d+(?:\.\d+)?|\(\s*±\s*\d+(?:\.\d+)?\s*\)|±\s*\d+(?:\.\d+)?\s*")
 LOOSE_KG_PATTERN = re.compile(r"(?:^|[\s\-(/])(?:per\s+)?kg\b")
 DOZEN_PATTERN = re.compile(r"\b(\d+)?\s*dozen\b")
 HALI_PATTERN = re.compile(r"\b(\d+)?\s*hali\b")
-# '(12-25 kg)' on a diaper is the baby's weight, not the pack size.
+# Diaper e '(12-25 kg)' baby er ojon, pack size na
 RANGE_PATTERN = re.compile(r"\d+(?:\.\d+)?\s*-\s*\d+(?:\.\d+)?\s*(?:kg|kgs)\b")
 SLUG_ID_PATTERN = re.compile(r"-(?:[0-9a-f]{12,}|\d{4,})(?:-\d+)?$")
 
@@ -68,8 +50,7 @@ BANGLA_PATTERN = re.compile(r"[ঀ-৿]")
 BASE_UNIT = {"kg": "kg", "g": "kg", "L": "L", "ml": "L", "pcs": "pcs"}
 TO_BASE = {"kg": 1.0, "g": 0.001, "L": 1.0, "ml": 0.001, "pcs": 1.0}
 
-# Categories, checked in this order: the first match wins. A name that matches nothing
-# is "Medicine & health" at Arogga (an online pharmacy) and "Other" at the grocery shops.
+# Category ei order e check; kichu na mille Arogga 'Medicine & health', baki 'Other'
 CATEGORY_RULES = (
     ("Baby care", r"\bbaby\b|diaper|\bwipes?\b|feeding bottle|\bnipple|cerelac|lactogen|"
                   r"\bnan\b|similac|aptamil|\bformula\b|infant|pampers|huggies|teether"),
@@ -166,9 +147,7 @@ CATEGORIES = tuple(name for name, _ in CATEGORY_RULES) + ("Other",)
 PHARMACY_STORE = "Arogga"
 PHARMACY_DEFAULT = "Medicine & health"
 
-# The ten products of the mid-term app. A name is a staple when it matches "include",
-# does not match "exclude", and has the right kind of unit (kg, L or pieces). The exclude
-# lists keep out snacks, sauces, soaps and pet food that only mention the word.
+# App er 10 ta staple: include mile, exclude na mile, unit thik thakle
 STAPLE_RULES = {
     "RICE": (r"\brice\b|\bchal\b|chinigura|miniket|minicate|nazirshail|najirshail|basmati|"
              r"kataribhog|katarivog|polao rice",
@@ -178,7 +157,7 @@ STAPLE_RULES = {
              r"bowl|starch|water|\btoner|mask|face|serum|essence|kheer|payesh|semai|soup|"
              r"\bcat\b|\bdog\b|kitten|puppy|\bpet\b|tuna|chicken|soap|polish|\bgel\b|roti|"
              r"chira|flattened|flated|kaun|\bpuff|smartheart|c\.food|sunscreen|spf|"
-             # aromatic and speciality rice is left out, to compare with WFP's everyday rice
+             # aromatic/special chal bad, WFP er shadharon chal er sathe milate
              r"chinigura|basmati|basmoti|bashmati|aromatic|kalijira|kataribhog|katarivog|"
              r"kataribogh|polao|\bblack\b|\bbrown\b|\bred\b|binne|low gi|payes|sugondhi|"
              r"shugondhi|banglamati|biryani|sella|kernel|jasmine|sushi|glutinous|\bthai\b"),
@@ -243,7 +222,7 @@ def tidy_text(text: str) -> str:
 
 
 def search_text(text: str) -> str:
-    """Lower-case text with spaces around punctuation, used for matching rules."""
+    """Rule match er jonno lower-case text, punctuation er pashe space."""
     text = tidy_text(text).lower()
     text = re.sub(r"(\d),(\d)", r"\1\2", text)
     text = re.sub(r"[\-_/|,;:!?\[\]{}\"'`]+", " ", text)
@@ -252,7 +231,7 @@ def search_text(text: str) -> str:
 
 
 def slug_text(image_path: str) -> str:
-    """The picture's file name as words, without the store's ID at the end."""
+    """Picture er file naam theke word, shesher ID chara."""
     stem = str(image_path).rsplit("/", 1)[-1].rsplit(".", 1)[0].lower()
     stem = SLUG_ID_PATTERN.sub("", stem)
     stem = re.sub(r"(?<=\d)-(?=\d+-?(?:kg|g|gm|ml|l|ltr|litre|liter)\b)", ".", stem)
@@ -260,15 +239,14 @@ def slug_text(image_path: str) -> str:
 
 
 def read_number(text: str) -> float:
-    """'025' in 'Juice 025L' means 0.25, so a leading zero starts the decimals."""
+    """'025' mane 0.25: shurur zero theke decimal shuru."""
     if len(text) > 1 and text.startswith("0") and "." not in text:
         return float("0." + text[1:])
     return float(text)
 
 
 def fix_unit(value: float, unit: str) -> tuple:
-    """Shops sometimes write 'l' for ml and 'kg' for g ('Lemon Can-250l'). No pack in these
-    shops holds 50 litres or 100 kg, so bigger numbers are read as ml or g."""
+    """Number onek boro hole 'l' ke ml, 'kg' ke g dhori."""
     if unit == "L" and value >= config.ONLINE_MAX_LITRES:
         return value, "ml"
     if unit == "kg" and value >= config.ONLINE_MAX_KG:
@@ -277,11 +255,7 @@ def fix_unit(value: float, unit: str) -> tuple:
 
 
 def parse_size(text: str) -> tuple:
-    """Return (value, unit) of the pack size in a product name, or (nan, None).
-
-    A weight or volume wins over a piece count: '10pcs 450g' is 450 g. '2 x 500 gm' is
-    1000 g. A loose item sold 'per kg' is 1 kg, a dozen is 12 pieces and a hali 4.
-    """
+    """Naam theke pack size (value, unit) ber kori; na pele (nan, None)."""
     text = RANGE_PATTERN.sub(" ", tidy_text(text).lower())
     text = TOLERANCE_PATTERN.sub(" ", search_text(text))
 
@@ -311,12 +285,7 @@ def parse_size(text: str) -> tuple:
 
 
 def pack_size(name: str, image_path: str, store: str) -> tuple:
-    """Pack size from the name, or from the picture's file name when the name has none.
-
-    Chaldal mostly leaves the size out of its names, but its picture names have it. Their
-    first number is the '±' amount when the name has one ('...-25-gm-250-gm' is 250 g), and
-    they drop the decimal point (1.5 L is '15-ltr'), so the name is always tried first.
-    """
+    """Naam theke size, na pele picture er file naam theke."""
     value, unit = parse_size(name)
     if unit is not None:
         return value, unit
@@ -344,7 +313,7 @@ def find_staple(name: str, base_unit) -> str | None:
 
 
 def product_key(name: str, size_value, size_unit) -> str:
-    """Words of the name, sorted, plus the pack size: equal for the same product in two shops."""
+    """Naam er word (sorted) + pack size: 2 shop e same product er same key."""
     text = TOLERANCE_PATTERN.sub(" ", search_text(name))
     text = SIZE_PATTERN.sub(" ", text)
     text = re.sub(r"[^a-z0-9ঀ-৿ ]+", " ", text)
@@ -371,7 +340,7 @@ def load_raw(folder=config.ONLINE_RAW_FOLDER) -> pd.DataFrame:
 
 
 def robust_outliers(log_prices: pd.Series, limit: float) -> pd.Series:
-    """True where a log price is far from the median, measured in MADs (robust z-score)."""
+    """Log dam median theke onek dure hole True (robust z-score)."""
     median = log_prices.median()
     mad = (log_prices - median).abs().median()
     if mad == 0 or pd.isna(mad):
@@ -381,11 +350,7 @@ def robust_outliers(log_prices: pd.Series, limit: float) -> pd.Series:
 
 
 def unlikely_unit_price(data: pd.DataFrame) -> pd.Series:
-    """True for a staple pack whose price per kg is far from the median of that staple.
-
-    'Far' is more than ONLINE_UNIT_RATIO times the median, or less than the median divided
-    by it. Staples with fewer than MIN_HISTORY packs are not checked.
-    """
+    """Staple er per-kg dam median theke onek dure hole True."""
     staples = data[data["staple_id"].notna()]
     median = staples.groupby("staple_id")["unit_price"].transform("median")
     count = staples.groupby("staple_id")["unit_price"].transform("size")
@@ -396,27 +361,27 @@ def unlikely_unit_price(data: pd.DataFrame) -> pd.Series:
 
 
 def clean(raw: pd.DataFrame) -> tuple[pd.DataFrame, list]:
-    """Clean the raw rows. Returns the clean table and a log of every step (step, rows, note)."""
+    """Raw row clean kori; clean table ar protiti step er log dei."""
     log = []
     data = raw.copy()
     log.append(("Raw rows from 4 stores", len(data), "Chaldal, Shwapno, Prince Bazar, Arogga"))
 
-    # 1. Tidy text: same spaces and symbols everywhere, so equal names compare equal.
+    # 1. Text tidy: same space ar symbol
     for column in ("name", "price", "image_path"):
         data[column] = data[column].map(tidy_text)
 
-    # 2. Missing values: a row needs a name and a price to be useful.
+    # 2. Missing value: naam ar dam lagbei
     blank = (data["name"] == "") | (data["price"] == "")
     log.append(("Rows with a missing name or price (dropped)", int(blank.sum()), ""))
     data = data[~blank]
 
-    # 3. Prices must be numbers above zero.
+    # 3. Dam number hote hobe, zero er beshi
     data["price"] = pd.to_numeric(data["price"].str.replace(",", ""), errors="coerce")
     bad_price = data["price"].isna() | (data["price"] <= 0)
     log.append(("Rows with a non-numeric or zero price (dropped)", int(bad_price.sum()), ""))
     data = data[~bad_price].copy()
 
-    # 4. Pack size and unit, from the name or the picture's file name.
+    # 4. Naam ba picture er file naam theke pack size ar unit
     sizes = [pack_size(n, p, s) for n, p, s in
              zip(data["name"], data["image_path"], data["store"])]
     data["size_value"] = [value for value, _ in sizes]
@@ -427,7 +392,7 @@ def clean(raw: pd.DataFrame) -> tuple[pd.DataFrame, list]:
     log.append(("Rows with a pack size found", int(data["size_unit"].notna().sum()),
                 "units made the same: g, kg, ml, L, pcs"))
 
-    # 5. Exact duplicates: same store, name, price and pack size.
+    # 5. Exact duplicate: same shop, naam, dam ar size
     data["product_key"] = [product_key(n, v, u) for n, v, u in
                            zip(data["name"], data["size_value"], data["size_unit"])]
     duplicate = data.duplicated(["store", "product_key", "price"], keep="first")
@@ -435,35 +400,31 @@ def clean(raw: pd.DataFrame) -> tuple[pd.DataFrame, list]:
                 "same store, name, size and price"))
     data = data[~duplicate].copy()
 
-    # Same product, different prices (Prince Bazar's two branches, Arogga strengths): kept,
-    # but counted, so averages per product can use one price per product.
+    # Same product, alada dam (2 branch, strength): rakhi, kintu guni
     data["name_repeats"] = data.groupby(["store", "product_key"])["price"].transform("size")
     log.append(("Rows that share a name and size with another price (kept)",
                 int((data["name_repeats"] > 1).sum()), "two branches or strengths"))
 
-    # 6. Price errors. Anything over the app's own price limit is a typing error at a grocery
-    # shop (the 800,000 Tk exercise book); real medicine can cost that much, so Arogga is kept.
+    # 6. Dam er bhul: grocery te limit er beshi hole typing bhul; Arogga rakhi
     too_high = (data["price"] > config.MAX_PRICE) & (data["store"] != PHARMACY_STORE)
     log.append((f"Grocery prices over Tk {config.MAX_PRICE:,} (dropped as typos)",
                 int(too_high.sum()), "; ".join(data.loc[too_high, "name"].head(3))))
     data = data[~too_high].copy()
 
-    # 7. New columns.
+    # 7. Notun column
     data["category"] = [find_category(n, s) for n, s in zip(data["name"], data["store"])]
     data["staple_id"] = [find_staple(n, u) for n, u in zip(data["name"], data["base_unit"])]
     data["is_promo"] = data["name"].str.lower().str.contains(PROMO_PATTERN)
     data["has_bangla"] = data["name"].str.contains(BANGLA_PATTERN)
 
-    # Outliers: prices far from the rest of their category (robust z-score on log price).
-    # They are flagged, not dropped, because most are real (a 20 kg rice sack, cancer drugs).
+    # Outlier: category theke onek dure; flag kori, bad dei na (beshir bhag asol)
     log_price = np.log(data["price"])
     data["is_outlier"] = log_price.groupby(data["category"]).transform(
         lambda s: robust_outliers(s, config.ONLINE_OUTLIER_Z))
     log.append((f"Price outliers in their category (robust z > {config.ONLINE_OUTLIER_Z:g}), "
                 "flagged", int(data["is_outlier"].sum()), "kept, but left out of the model"))
 
-    # Staples: the price per kg must be close to the other packs of the same staple. A 5 kg
-    # bag that the shop labelled "Rice-Kg" gives a price per kg five times too high.
+    # Staple: per-kg dam onno pack er kachakachi hote hobe ('Rice-Kg' bhul dhori)
     wrong_unit = unlikely_unit_price(data)
     log.append(("Staple packs with an unlikely price per kg, flagged", int(wrong_unit.sum()),
                 "; ".join(data.loc[wrong_unit, "name"].head(3))))

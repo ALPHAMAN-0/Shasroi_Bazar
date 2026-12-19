@@ -1,13 +1,4 @@
-"""Analysis of the online shop prices (final-term extension).
-
-Every function takes the clean table from online_data.py and returns a pandas table or
-a small dict, so the notebook, the app and the tests can all use them. The charts are made
-by the plot_* functions and saved to the figures folder.
-
-Run it on its own to make every table and chart:
-
-    python online_analysis.py
-"""
+"""Online shop er dam er analysis: table, chart ar 8 ta model (final-term)."""
 
 import sys
 
@@ -60,10 +51,10 @@ TRAP_INPUT_LABELS = {
 }
 
 
-# ---------------------------------------------------------------- data understanding
+# ---- data bojha ----
 
 def dataset_overview(data: pd.DataFrame) -> pd.DataFrame:
-    """One row per column: data type, how many values are filled in, distinct values, example."""
+    """Prottek column er type, koyta value ache, alada value, ekta example."""
     rows = []
     for column in data.columns:
         values = data[column]
@@ -107,7 +98,7 @@ def category_summary(data: pd.DataFrame) -> pd.DataFrame:
     return summary.sort_values("products", ascending=False).round(1)
 
 
-# ---------------------------------------------------------------- staples vs WFP markets
+# ---- staple vs WFP bazar ----
 
 def load_wfp(path=None) -> pd.DataFrame:
     path = path or config.DATA_FOLDER / config.DATASET_FILE
@@ -116,7 +107,7 @@ def load_wfp(path=None) -> pd.DataFrame:
 
 
 def wfp_latest(wfp: pd.DataFrame) -> pd.DataFrame:
-    """Average market price of each product in its newest month in the WFP data."""
+    """WFP data te prottek product er shesh mash er gor bazar dam."""
     newest = wfp.groupby("product_id")["date"].transform("max")
     latest = wfp[wfp["date"] == newest]
     return latest.groupby("product_id").agg(
@@ -124,7 +115,7 @@ def wfp_latest(wfp: pd.DataFrame) -> pd.DataFrame:
 
 
 def staple_comparison(data: pd.DataFrame, wfp: pd.DataFrame) -> pd.DataFrame:
-    """For each of the ten app products: WFP market price next to the online prices."""
+    """App er 10 ta product: WFP bazar dam ar online dam pashapashi."""
     staples = data[data["staple_id"].notna() & ~data["is_outlier"]]
     per_store = staples.pivot_table(index="staple_id", columns="store", values="unit_price",
                                     aggfunc="median")
@@ -147,13 +138,10 @@ def staple_comparison(data: pd.DataFrame, wfp: pd.DataFrame) -> pd.DataFrame:
     return table.loc[order]
 
 
-# ---------------------------------------------------------------- comparing stores
+# ---- shop compare ----
 
 def matched_products(data: pd.DataFrame) -> pd.DataFrame:
-    """The same product (same name words and pack size) sold by two or more stores.
-
-    One row per product, one column per store with that store's lowest price for it.
-    """
+    """Ek product (same naam + same size) jeta 2 ba beshi shop e bikri hoy."""
     usable = data[data["size_unit"].notna() & ~data["is_outlier"]]
     prices = usable.groupby(["product_key", "store"])["price"].min().unstack()
     prices = prices[prices.notna().sum(axis=1) >= 2]
@@ -161,8 +149,7 @@ def matched_products(data: pd.DataFrame) -> pd.DataFrame:
 
 
 def store_pair_differences(matched: pd.DataFrame) -> pd.DataFrame:
-    """For every pair of stores, on the products both sell: how often the price is the same,
-    how often each one is cheaper, and the average difference."""
+    """Duita shop er common product e: koto bar same dam, ke koto bar sosta."""
     rows = []
     for position, first in enumerate(matched.columns):
         for second in matched.columns[position + 1:]:
@@ -184,8 +171,7 @@ def store_pair_differences(matched: pd.DataFrame) -> pd.DataFrame:
 
 
 def cheapest_store_counts(matched: pd.DataFrame) -> pd.DataFrame:
-    """Only products whose price is not the same everywhere: how often each store has the
-    lowest price, and how much more than the lowest it charges on average."""
+    """Dam alada hole: kon shop koto bar sobcheye sosta, ar koto beshi ney."""
     lowest = matched.min(axis=1)
     differs = matched.max(axis=1) > lowest
     rows = []
@@ -205,11 +191,10 @@ def cheapest_store_counts(matched: pd.DataFrame) -> pd.DataFrame:
     return table
 
 
-# ---------------------------------------------------------------- pack sizes
+# ---- pack size ----
 
 def pack_size_savings(data: pd.DataFrame) -> pd.DataFrame:
-    """Products a store sells in two or more pack sizes: the largest pack's price per unit
-    compared with the smallest pack's."""
+    """Boro pack er per-unit dam vs choto pack er per-unit dam."""
     usable = data[data["size_unit"].notna() & ~data["is_outlier"]].copy()
     usable["base_name"] = usable["product_key"].str.split("|").str[0]
     usable = usable[usable["base_name"].str.len() > 0]
@@ -232,7 +217,7 @@ def pack_size_savings(data: pd.DataFrame) -> pd.DataFrame:
 
 
 def size_price_correlation(data: pd.DataFrame) -> pd.DataFrame:
-    """Spearman correlation between pack size and price per unit, per category (weight packs)."""
+    """Category onujayi pack size ar per-unit dam er Spearman correlation."""
     usable = data[(data["base_unit"] == "kg") & ~data["is_outlier"]]
     rows = []
     for category, group in usable.groupby("category"):
@@ -256,7 +241,7 @@ def numeric_correlations(data: pd.DataFrame) -> pd.DataFrame:
     return numbers.corr(method="spearman").round(2)
 
 
-# ---------------------------------------------------------------- price model
+# ---- dam er model ----
 
 def model_table(data: pd.DataFrame) -> pd.DataFrame:
     table = pd.DataFrame({
@@ -272,18 +257,12 @@ def model_table(data: pd.DataFrame) -> pd.DataFrame:
 
 
 def product_groups(data: pd.DataFrame) -> pd.Series:
-    """Rows with the same name words belong together, so a split never puts one size or one
-    store's copy of a product in training and another in testing."""
+    """Same naam er row ek group e, jate train ar test e vag na hoy."""
     return data["product_key"].str.split("|").str[0]
 
 
 def make_price_model(use_characters: bool = True, alpha: float = 1.0) -> Pipeline:
-    """Ridge regression on the log price.
-
-    Inputs: TF-IDF of the words in the name (and of 3-5 letter pieces, which catch brand
-    names and spelling variants), store, category and unit (one-hot), log pack size, and
-    whether the name has a size or a promotion.
-    """
+    """Log dam er upor Ridge regression (naam er TF-IDF, shop, category, size)."""
     text = [("words", TfidfVectorizer(ngram_range=(1, 2), min_df=2, sublinear_tf=True), "name")]
     if use_characters:
         text.append(("letters", TfidfVectorizer(analyzer="char_wb", ngram_range=(3, 5), min_df=3,
@@ -296,12 +275,7 @@ def make_price_model(use_characters: bool = True, alpha: float = 1.0) -> Pipelin
 
 
 def make_forest_model(components: int = 100, trees: int = 150) -> Pipeline:
-    """Random forest regression on the log price (a tree model, for comparison with Ridge).
-
-    Trees cannot use 100,000+ sparse word columns well, so the TF-IDF of the name words is
-    first squeezed into `components` numbers with truncated SVD. Store, category and unit are
-    one-hot, and the numbers are passed through as they are.
-    """
+    """Random forest regression; naam er TF-IDF ke SVD diye choto kori."""
     features = ColumnTransformer([
         ("words", make_pipeline(
             TfidfVectorizer(ngram_range=(1, 2), min_df=2, sublinear_tf=True),
@@ -316,12 +290,7 @@ def make_forest_model(components: int = 100, trees: int = 150) -> Pipeline:
 
 
 def make_neighbours_model(neighbours: int = 5) -> Pipeline:
-    """k-nearest neighbours on the price per kg / litre / piece.
-
-    It finds the products whose names share the most 3-5 letter pieces (cosine similarity
-    of TF-IDF) and the same kind of unit, and averages their log price per unit, closer
-    neighbours counting more. Fit it on log price minus log pack size.
-    """
+    """k-NN: kachakachi naam er product er per-unit dam er gor."""
     features = ColumnTransformer([
         ("letters", TfidfVectorizer(analyzer="char_wb", ngram_range=(3, 5), min_df=2,
                                     sublinear_tf=True), "name"),
@@ -332,9 +301,7 @@ def make_neighbours_model(neighbours: int = 5) -> Pipeline:
 
 
 class PriceModel:
-    """The final model: the average of Ridge (all products, all inputs) and k-nearest
-    neighbours (similar names, per unit). Ridge rarely misses by a lot; the neighbours are
-    closer for products the shops sell in several sizes."""
+    """Final model: Ridge ar k-NN er gor."""
 
     def __init__(self, neighbours: int = 5):
         self.ridge = make_price_model()
@@ -354,7 +321,7 @@ class PriceModel:
 
 
 def price_errors(actual: np.ndarray, predicted: np.ndarray) -> dict:
-    """Errors in taka and in percent, from log prices."""
+    """Log dam theke taka ar percent e bhul."""
     actual_tk, predicted_tk = np.exp(actual), np.exp(predicted)
     percent = np.abs(predicted_tk - actual_tk) / actual_tk * 100
     residual = actual - predicted
@@ -368,7 +335,7 @@ def price_errors(actual: np.ndarray, predicted: np.ndarray) -> dict:
 
 
 def baseline_predict(train: pd.DataFrame, test: pd.DataFrame) -> np.ndarray:
-    """Baseline: the median log price of the same store and category in the training rows."""
+    """Baseline: train data te same shop + category er median log dam."""
     log_price = np.log(train["price"])
     medians = log_price.groupby([train["store"], train["category"]]).median()
     overall = log_price.median()
@@ -378,7 +345,7 @@ def baseline_predict(train: pd.DataFrame, test: pd.DataFrame) -> np.ndarray:
 
 def evaluate_models(data: pd.DataFrame, forest_components: int = 100
                     ) -> tuple[pd.DataFrame, dict]:
-    """Hold out 20% of the products (by name) and compare six approaches on them."""
+    """20% product (naam diye) alada rekhe 6 ta approach compare kori."""
     usable = data[~data["is_outlier"]]
     target = np.log(usable["price"]).to_numpy()
     splitter = GroupShuffleSplit(n_splits=1, test_size=0.2, random_state=config.RANDOM_SEED)
@@ -421,8 +388,7 @@ def errors_by_store(details: dict) -> pd.DataFrame:
 
 
 def cross_validate(data: pd.DataFrame, folds: int = 5) -> tuple[pd.DataFrame, np.ndarray]:
-    """GroupKFold cross-validation of the final model. Also returns the out-of-fold
-    prediction for every row: each product's price as guessed by a model that never saw it."""
+    """Final model er GroupKFold CV; prottek row er out-of-fold guess o dey."""
     usable = data[~data["is_outlier"]]
     target = np.log(usable["price"]).to_numpy()
     features = model_table(usable)
@@ -441,14 +407,13 @@ def cross_validate(data: pd.DataFrame, folds: int = 5) -> tuple[pd.DataFrame, np
 
 
 def robust_spread(residual) -> float:
-    """1.4826 x the median absolute deviation: the standard deviation of a normal curve with
-    the same middle. The errors have long tails, so the plain standard deviation is too wide."""
+    """1.4826 x MAD: long tail thakleo thik spread dey."""
     residual = np.asarray(residual, dtype=float)
     return float(1.4826 * np.median(np.abs(residual - np.median(residual))))
 
 
 def price_level(z: float) -> str:
-    """The app's alert words for an online price: how far above the model's fair price."""
+    """Fair dam theke koto upore: Normal, Watch na Spike."""
     if z >= config.ONLINE_SPIKE_Z:
         return "Spike"
     if z >= config.ONLINE_WATCH_Z:
@@ -457,7 +422,7 @@ def price_level(z: float) -> str:
 
 
 def price_check(data: pd.DataFrame, out_of_fold: np.ndarray) -> pd.DataFrame:
-    """Fair price (from the model) and alert level for every product that is not an outlier."""
+    """Outlier chara prottek product er fair dam ar alert level."""
     usable = data[~data["is_outlier"]].copy()
     residual = np.log(usable["price"]).to_numpy() - out_of_fold
     spread = robust_spread(residual)
@@ -468,21 +433,10 @@ def price_check(data: pd.DataFrame, out_of_fold: np.ndarray) -> pd.DataFrame:
     return usable
 
 
-# ---------------------------------------------------------------- bigger-pack trap classifier
+# ---- bigger-pack trap classifier ----
 
 def pack_trap_table(data: pd.DataFrame, savings: pd.DataFrame | None = None) -> pd.DataFrame:
-    """One row per product that a store sells in two or more sizes, ready for a classifier.
-
-    The answer to learn, is_trap, is 1 when the biggest pack costs MORE per kg / litre / piece
-    than the smallest pack (a "bigger-pack trap"). The inputs are things a shopper can see
-    before buying the big pack: store, category, unit, how much bigger the big pack is, the
-    small pack's size, how dear the small pack is for its category, how many sizes are on
-    sale, and whether either pack has an offer in its name.
-
-    The typical price per unit of each category comes from all products. It never uses the
-    label, and a check that worked it out again inside each cross-validation fold (training
-    products only) gave the same score, so it does not leak the answer.
-    """
+    """Classifier er table: boro pack per-unit e beshi dami hole is_trap = 1."""
     savings = pack_size_savings(data) if savings is None else savings
     usable = data[data["size_unit"].notna() & ~data["is_outlier"]]
     typical = usable.groupby(["category", "base_unit"])["unit_price"].median()
@@ -506,11 +460,7 @@ def pack_trap_table(data: pd.DataFrame, savings: pd.DataFrame | None = None) -> 
 
 
 def make_trap_models() -> dict:
-    """A baseline and three classifiers for the bigger-pack trap.
-
-    class_weight="balanced" makes a missed trap (the rare class, about 14%) count as much as
-    all the normal packs together, so the models do not simply answer "no trap" every time.
-    """
+    """Bigger-pack trap er baseline + 3 ta classifier (balanced class)."""
     def inputs(scale: bool) -> ColumnTransformer:
         return ColumnTransformer([
             ("groups", OneHotEncoder(handle_unknown="ignore"), TRAP_GROUPS),
@@ -532,14 +482,13 @@ def make_trap_models() -> dict:
 
 
 def input_names(model: Pipeline) -> list[str]:
-    """Readable names of the columns a fitted pipeline's first step makes."""
+    """Fit kora pipeline er column gulor porar moto naam."""
     names = model[:-1].get_feature_names_out()
     return [name.split("__", 1)[-1] for name in names]
 
 
 def grouped_importance(model: Pipeline) -> pd.Series:
-    """Feature importance of a fitted tree model, with the one-hot columns of each input
-    (for example every store_...) added together, so each input gets one number."""
+    """Tree model er feature importance, one-hot column gulo jog kore."""
     totals = {}
     for name, value in zip(input_names(model), model[-1].feature_importances_):
         source = next((group for group in TRAP_GROUPS if name.startswith(group + "_")), name)
@@ -548,13 +497,7 @@ def grouped_importance(model: Pipeline) -> pd.Series:
 
 
 def evaluate_trap_models(table: pd.DataFrame, folds: int = 5) -> tuple[pd.DataFrame, dict]:
-    """Cross-validate every trap model with the same 5 folds.
-
-    StratifiedGroupKFold keeps each fold close to the overall share of traps (stratified) and
-    puts all the rows of one product name in the same fold (grouped), so a model is never
-    tested on a product it has seen at another store. Each row's probability comes from the
-    model that did not see it; the scores are measured on all those out-of-fold answers.
-    """
+    """Same 5 fold (StratifiedGroupKFold) e sob trap model er CV."""
     inputs = table[TRAP_GROUPS + TRAP_NUMBERS]
     target = table["is_trap"].to_numpy()
     splitter = StratifiedGroupKFold(n_splits=folds, shuffle=True, random_state=config.RANDOM_SEED)
@@ -568,8 +511,7 @@ def evaluate_trap_models(table: pd.DataFrame, folds: int = 5) -> tuple[pd.DataFr
             model.fit(inputs.iloc[train_rows], target[train_rows])
             probability[test_rows] = model.predict_proba(inputs.iloc[test_rows])[:, 1]
             fold_auc.append(roc_auc_score(target[test_rows], probability[test_rows]))
-        # 0.5 is the default cut, not a tuned one: tuning it on these same answers would
-        # make the scores look better than they are.
+        # 0.5 default cut; ei answer e tune korle score beshi bhalo dekhabe
         predicted = (probability >= 0.5).astype(int)
         probabilities[label] = probability
         rows.append({
@@ -602,18 +544,11 @@ def evaluate_trap_models(table: pd.DataFrame, folds: int = 5) -> tuple[pd.DataFr
     return scores, details
 
 
-# ---------------------------------------------------------------- clustering
+# ---- clustering ----
 
 def cluster_names(data: pd.DataFrame, k_values=range(8, 57, 8), final_k: int | None = None,
                   sample_size: int = 6000):
-    """Unsupervised: group the grocery products (not Arogga's medicines) by the words in
-    their names, with TF-IDF, SVD (100 dimensions) and k-means.
-
-    The silhouette is measured for every k in k_values. The final model uses final_k groups,
-    by default as many as there are keyword categories, so the two can be compared.
-    Returns (silhouette per k, one row per cluster with its top words, a dict with the
-    adjusted Rand index and the purity of the clusters against the keyword categories).
-    """
+    """Unsupervised: grocery product er naam TF-IDF + SVD + k-means diye group."""
     groceries = data[(data["store"] != online_data.PHARMACY_STORE) & ~data["is_outlier"]]
     vectorizer = TfidfVectorizer(min_df=3, stop_words="english", sublinear_tf=True,
                                  token_pattern=r"(?u)\b[a-zA-Z][a-zA-Z]+\b")
@@ -660,7 +595,7 @@ def cluster_names(data: pd.DataFrame, k_values=range(8, 57, 8), final_k: int | N
     return scores, clusters, agreement
 
 
-# ---------------------------------------------------------------- charts
+# ---- chart ----
 
 def setup_charts() -> None:
     sns.set_theme(style="whitegrid", context="notebook")
@@ -880,7 +815,7 @@ def plot_trap_models(scores: pd.DataFrame, details: dict):
     return save(figure, "fig10_pack_trap_classifier")
 
 
-# ---------------------------------------------------------------- run everything
+# ---- sob run kori ----
 
 def run_all(data: pd.DataFrame | None = None) -> dict:
     setup_charts()

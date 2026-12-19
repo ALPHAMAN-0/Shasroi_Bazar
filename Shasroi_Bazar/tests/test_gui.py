@@ -34,9 +34,7 @@ class TestWindow(unittest.TestCase):
 
     def tearDown(self):
         self.app.destroy()
-        # Free the closed window now, on the main thread. Left to the garbage collector, it
-        # could be freed inside a pandas CSV-reader thread of the next test, and Tcl stops the
-        # whole program when its interpreter is deleted from another thread.
+        # Bondho window ekhoni main thread e free kori, na hole pandas thread e Tcl crash kore
         del self.app
         gc.collect()
         self.temp.cleanup()
@@ -100,8 +98,7 @@ class TestWindow(unittest.TestCase):
                 mock.patch.object(tab, "after"):
             tab.show_photo()
             self.assertEqual(tab.photo_label.cget("text"), "Downloading the photo...")
-            # Do the helper thread's work here, then the check the window would run next.
-            # (Calling update() on a hidden window crashes Tk 9 on macOS.)
+            # Helper thread er kaj ekhane kori (hidden window e update() Tk 9 crash kore)
             tab.download_photo(*thread.call_args.kwargs["args"])
             tab.poll_photo()
         self.assertEqual(tab.photo_label.cget("text"), "No internet")

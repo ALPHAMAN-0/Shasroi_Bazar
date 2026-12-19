@@ -1,18 +1,4 @@
-"""Product photos for the Online Shops tab (final-term extension).
-
-Every online product has a photo in the source repository BD_Products_CSV (about 2.2 GB for
-all four shops). Its file name is in the image_path column, for example
-'images/7-up-1-ltr-122690.webp'. The photos are not copied into this project: the app downloads
-a photo the first time a product is clicked and keeps it in data/online/images/<shop folder>/,
-so the next time it opens from disk, also without internet. That folder is not part of git
-(the photos belong to the shops).
-
-To download the photos of whole shops before a demo, so no internet is needed:
-
-    python online_photos.py Chaldal                # 3,374 photos, about 130 MB
-    python online_photos.py Chaldal Shwapno        # several shops
-    python online_photos.py all                    # all four shops, about 2.2 GB
-"""
+"""Online Shops tab er product photo: dorkar hole download, disk e rakha."""
 
 import http.client
 import io
@@ -30,27 +16,30 @@ from PIL import Image, UnidentifiedImageError
 import config
 from validators import BazarError
 
-# The folder of each shop in BD_Products_CSV
+# BD_Products_CSV e prottek shop er folder
 STORE_FOLDERS = {
     "Chaldal": "chaldal-all",
     "Shwapno": "shwapno-all",
     "Prince Bazar": "prince-bazar-all",
     "Arogga": "arogga-all",
 }
-# The path comes from a data file, so only a plain file name inside images/ is accepted:
-# no '..' and no other folders.
+# Path data file theke ase, tai shudhu images/ er shadharon file naam nei
 SAFE_PATH = re.compile(r"images/([A-Za-z0-9_-][A-Za-z0-9._-]*\.(?:webp|jpg|jpeg|png))")
 DOWNLOAD_WORKERS = 8
+USAGE = """Agei shop er sob photo download korte (demo te net lagbe na):
+    python online_photos.py Chaldal            # 3,374 ta photo, prai 130 MB
+    python online_photos.py Chaldal Shwapno    # kotogulo shop
+    python online_photos.py all                # char shop, prai 2.2 GB"""
 IMAGE_ERRORS = (UnidentifiedImageError, OSError, SyntaxError, ValueError)
 TOO_LARGE = "The photo is too large to show."
 
 
 class PhotoError(BazarError):
-    """A photo could not be found, downloaded or opened."""
+    """Photo pawa, download ba khola gelo na."""
 
 
 def photo_name(store: str, image_path: str) -> tuple:
-    """The shop's folder in the source and the photo's file name, after checking both."""
+    """Shop er folder ar photo er file naam, check kore."""
     if store not in STORE_FOLDERS:
         raise PhotoError(f"Unknown shop '{store}'.")
     match = SAFE_PATH.fullmatch(str(image_path).strip())
@@ -60,20 +49,20 @@ def photo_name(store: str, image_path: str) -> tuple:
 
 
 def local_file(store: str, image_path: str, folder: Path = config.ONLINE_PHOTO_FOLDER) -> Path:
-    """Where the photo is kept on this computer (it may not be downloaded yet)."""
+    """Ei computer e photo kothay thake (hoyto ekhono download hoyni)."""
     shop_folder, name = photo_name(store, image_path)
     return Path(folder) / shop_folder / name
 
 
 def photo_url(store: str, image_path: str, source: str = config.ONLINE_PHOTO_SOURCE) -> str:
-    """The photo's address in BD_Products_CSV, at the same commit as the CSV files."""
+    """BD_Products_CSV e photo er link, CSV er same commit e."""
     shop_folder, name = photo_name(store, image_path)
     return f"{source}/{shop_folder}/images/{name}"
 
 
 def download(url: str, timeout: float = config.ONLINE_PHOTO_TIMEOUT,
              max_bytes: int = config.ONLINE_PHOTO_MAX_BYTES) -> bytes:
-    """The bytes at url. Raises PhotoError when there is no internet or no such file."""
+    """URL theke bytes ani; net ba file na thakle PhotoError."""
     try:
         with urllib.request.urlopen(url, timeout=timeout) as response:
             data = response.read(max_bytes + 1)
@@ -88,11 +77,11 @@ def download(url: str, timeout: float = config.ONLINE_PHOTO_TIMEOUT,
 
 
 def check_image(data: bytes) -> None:
-    """Raise PhotoError unless the bytes are a whole picture Pillow can read."""
+    """Bytes pura picture na hole PhotoError."""
     try:
         with Image.open(io.BytesIO(data)) as image:
-            image.load()                # decodes every pixel, so a cut-off file fails here
-    except Image.DecompressionBombError as error:     # Pillow's guard against huge images
+            image.load()                # sob pixel decode; kata file hole ekhane fail
+    except Image.DecompressionBombError as error:     # Pillow er onek boro picture er guard
         raise PhotoError(TOO_LARGE) from error
     except IMAGE_ERRORS as error:
         raise PhotoError("The downloaded file is not a picture.") from error
@@ -100,7 +89,7 @@ def check_image(data: bytes) -> None:
 
 def fetch_photo(store: str, image_path: str, folder: Path = config.ONLINE_PHOTO_FOLDER,
                 source: str = config.ONLINE_PHOTO_SOURCE) -> Path:
-    """The photo on disk. It is downloaded and checked first if it is not there yet."""
+    """Disk er photo dei; na thakle age download ar check kori."""
     path = local_file(store, image_path, folder)
     if path.exists():
         return path
@@ -109,8 +98,7 @@ def fetch_photo(store: str, image_path: str, folder: Path = config.ONLINE_PHOTO_
     temp = None
     try:
         path.parent.mkdir(parents=True, exist_ok=True)
-        # Write to a temporary file, then rename it in one step, so a half-written photo is
-        # never used (two downloads of the same photo also cannot mix).
+        # Age temp file e likhi, pore ek step e rename, jate adha file use na hoy
         with tempfile.NamedTemporaryFile(dir=path.parent, suffix=".part",
                                          delete=False) as temp:
             temp.write(data)
@@ -123,7 +111,7 @@ def fetch_photo(store: str, image_path: str, folder: Path = config.ONLINE_PHOTO_
 
 
 def load_photo(path: Path, size: int) -> Image.Image:
-    """The photo, made smaller (shape kept) to fit a size x size box."""
+    """Photo choto kori (shape same), size x size box e fit kore."""
     try:
         with Image.open(path) as image:
             photo = image.convert("RGBA")
@@ -136,7 +124,7 @@ def load_photo(path: Path, size: int) -> Image.Image:
 
 
 def photos_of(stores, clean_file: Path = config.ONLINE_CLEAN_FILE) -> list:
-    """(store, image_path) of every product of the given shops in products_clean.csv."""
+    """Deya shop gulor sob product er (store, image_path)."""
     products = pd.read_csv(clean_file, usecols=["store", "image_path"], dtype=str,
                            keep_default_na=False)
     products = products[products["store"].isin(stores)].drop_duplicates()
@@ -146,7 +134,7 @@ def photos_of(stores, clean_file: Path = config.ONLINE_CLEAN_FILE) -> list:
 def download_all(stores, folder: Path = config.ONLINE_PHOTO_FOLDER,
                  clean_file: Path = config.ONLINE_CLEAN_FILE,
                  workers: int = DOWNLOAD_WORKERS) -> dict:
-    """Download every missing photo of the given shops. Returns the counts."""
+    """Shop er sob missing photo download kori; count ferot dei."""
     wanted = photos_of(stores, clean_file)
     missing = []
     for store, image_path in wanted:
@@ -154,10 +142,10 @@ def download_all(stores, folder: Path = config.ONLINE_PHOTO_FOLDER,
             if not local_file(store, image_path, folder).exists():
                 missing.append((store, image_path))
         except PhotoError:
-            missing.append((store, image_path))    # counted as failed below
+            missing.append((store, image_path))    # niche failed hisebe gona hobe
 
     def fetch_one(item) -> str:
-        """'' when the photo is on disk, else the reason it is not."""
+        """Photo disk e thakle '', na hole karon."""
         try:
             fetch_photo(*item, folder=folder)
             return ""
@@ -180,7 +168,7 @@ def download_all(stores, folder: Path = config.ONLINE_PHOTO_FOLDER,
 
 
 def store_names(words) -> list:
-    """Shop names from the command line ('all', 'chaldal', 'prince-bazar', ...)."""
+    """Command line theke shop er naam ('all', 'chaldal', ...)."""
     simple = {name.lower().replace(" ", ""): name for name in STORE_FOLDERS}
     stores = []
     for word in words:
@@ -195,7 +183,7 @@ def store_names(words) -> list:
 
 def main(arguments) -> int:
     if not arguments:
-        print(__doc__)
+        print(USAGE)
         return 1
     try:
         stores = store_names(arguments)

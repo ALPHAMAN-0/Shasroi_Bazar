@@ -16,8 +16,8 @@ from validators import BazarError
 
 ALL_PRODUCTS = "All products"
 ONLINE_ROWS_SHOWN = 400
-PHOTO_WIDTH = 200                 # the photo box: wide enough for a 2-line name
-PHOTO_HEIGHT = 125                # and low enough to fit next to the 7-row table
+PHOTO_WIDTH = 200                 # photo box er width: 2 line er naam dhore
+PHOTO_HEIGHT = 125                # photo box er height: 7 row er table er pashe fit kore
 PHOTO_POLL_MS = 100
 PHOTO_HINT = "Click a product to see its photo."
 WINDOW_WIDTH = 1180
@@ -650,15 +650,15 @@ class BazarApp(tk.Tk):
 
 
 class OnlineTab(ttk.Frame):
-    """Final-term extension: 40,000+ prices from Chaldal, Shwapno, Prince Bazar and Arogga."""
+    """Final-term tab: 4 ta online shop er 40,000+ dam."""
 
     def __init__(self, notebook, app: BazarApp):
         super().__init__(notebook, padding=14)
         self.app = app
         self.online = app.online
-        self.shown_products = []        # the rows of the products table, in table order
-        self.photo_wanted = None        # the photo file of the product clicked last
-        self.photo_image = None         # keeps the shown picture alive (Tk needs a reference)
+        self.shown_products = []        # table e ja dekhano hocche, sei row gulo
+        self.photo_wanted = None        # shesh click kora product er photo file
+        self.photo_image = None         # dekhano picture dhore rakhi (Tk er reference lage)
         self.photo_results = queue.Queue()
         self.columnconfigure(0, weight=3)
         self.columnconfigure(1, weight=2)
@@ -711,18 +711,18 @@ class OnlineTab(ttk.Frame):
         self.products_count.grid(row=2, column=0, columnspan=2, sticky="w", pady=(4, 8))
 
     def build_photo_panel(self, parent) -> None:
-        """The clicked product's photo, next to the products table."""
+        """Product table er pashe photo box banai."""
         panel = soft_panel(parent)
         panel.configure(padx=12, pady=8)
         panel.pack(side="right", fill="y", padx=(12, 0), pady=(6, 0))
         panel_title(panel, "Product photo")
         factor = theme.screen_factor(self)
         box_width = int(PHOTO_WIDTH * factor)
-        self.photo_size = int(PHOTO_HEIGHT * factor)     # the photo fits a square this big
+        self.photo_size = int(PHOTO_HEIGHT * factor)     # photo ei square e fit kore
         box = tk.Frame(panel, bg="white", width=box_width, height=self.photo_size,
                        highlightthickness=1, highlightbackground=theme.BORDER)
         box.pack(pady=(6, 4))
-        box.pack_propagate(False)       # the box keeps its size, whatever it shows
+        box.pack_propagate(False)       # box er size bodlay na
         self.photo_label = tk.Label(box, bg="white", fg=theme.MUTED, font=theme.SMALL,
                                     wraplength=box_width - 16, text=PHOTO_HINT)
         self.photo_label.pack(fill="both", expand=True)
@@ -818,7 +818,7 @@ class OnlineTab(ttk.Frame):
         return None if row_id is None else self.shown_products[int(row_id)]
 
     def show_photo(self) -> None:
-        """Show the clicked product's photo: from disk, or downloaded once in the background."""
+        """Click kora product er photo dekhai: disk theke, na thakle download kore."""
         product = self.selected_product()
         if product is None:
             return
@@ -840,25 +840,24 @@ class OnlineTab(ttk.Frame):
         self.after(PHOTO_POLL_MS, self.poll_photo)
 
     def download_photo(self, store: str, image_path: str, path) -> None:
-        """Runs in a helper thread, so the window does not freeze. It must not touch any
-        widget (Tk is not thread-safe): it only puts the result in the queue."""
+        """Helper thread e download; widget e haat dey na, shudhu queue te rakhe."""
         try:
             online_photos.fetch_photo(store, image_path)
             self.photo_results.put((path, ""))
         except online_photos.PhotoError as error:
             self.photo_results.put((path, str(error)))
-        except Exception as error:      # never leave poll_photo waiting forever
+        except Exception as error:      # poll_photo jeno chirokal wait na kore
             self.photo_results.put((path, f"The photo could not be shown: {error}"))
 
     def poll_photo(self) -> None:
-        """Check (on the window's own thread) whether a download has finished."""
+        """Main thread theke dekhi download shesh holo kina."""
         try:
             path, error = self.photo_results.get_nowait()
         except queue.Empty:
             self.after(PHOTO_POLL_MS, self.poll_photo)
             return
         if path != self.photo_wanted:
-            return                      # another product was clicked in the meantime
+            return                      # majhe onno product click hoyeche
         if error:
             self.show_photo_message(error)
         else:

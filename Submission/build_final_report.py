@@ -1,13 +1,4 @@
-"""Build the final-term report (Word and PDF) from its Markdown source.
-
-    python build_final_report.py
-
-Needs pandoc and LibreOffice (soffice). Steps:
-1. pandoc turns Shasroi_Bazar_Final_Term_Report.md into a .docx, with the fonts and spacing
-   of report_template.docx;
-2. the page is set to A4 with 1.75 cm margins (pandoc does not copy the page setup);
-3. LibreOffice turns the .docx into a PDF, and the script checks the 7-page limit.
-"""
+"""Markdown theke final report (Word + PDF) banai; pandoc ar LibreOffice lage."""
 
 import re
 import shutil
@@ -24,7 +15,7 @@ DOCX = FOLDER / "Shasroi_Bazar_Final_Term_Report.docx"
 PDF = FOLDER / "Shasroi_Bazar_Final_Term_Report.pdf"
 MAX_PAGES = 7
 
-# A4 (11906 x 16838 twentieths of a point), 1.75 cm margins, page number in the footer.
+# A4 page, 1.75 cm margin, footer e page number
 PAGE_SETUP = ('<w:footerReference w:type="default" r:id="rIdPageNumberFooter"/>'
               '<w:pgSz w:w="11906" w:h="16838"/>'
               '<w:pgMar w:top="1000" w:right="1000" w:bottom="1000" w:left="1000" '
@@ -40,7 +31,7 @@ FOOTER = ('<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
 
 
 def set_page(docx: Path) -> None:
-    """Put the A4 page setup and a page-number footer into the pandoc output."""
+    """Pandoc output e A4 page ar page-number footer boshai."""
     with tempfile.TemporaryDirectory() as temp:
         copy = Path(temp) / "in.docx"
         shutil.copy(docx, copy)

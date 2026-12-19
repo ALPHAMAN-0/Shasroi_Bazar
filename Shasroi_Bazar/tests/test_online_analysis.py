@@ -13,7 +13,7 @@ from validators import BazarError
 
 
 def make_products(count: int = 80) -> pd.DataFrame:
-    """A small clean table: sugar, oil and soap in several sizes at the four stores."""
+    """Choto clean table: char shop e kichu size er chini, tel ar saban."""
     rng = np.random.default_rng(1)
     rows = []
     items = [("Teer Sugar", "kg", 110.0, "Sugar, salt & spices"),
@@ -110,8 +110,7 @@ class TestAnalysis(unittest.TestCase):
 
 
 def make_trap_savings(count: int = 120) -> pd.DataFrame:
-    """Pack pairs where a big jump in size and a dear small pack mean a cheaper big pack;
-    the rest are traps (the big pack costs more per unit)."""
+    """Pack pair: boro size jump + dami choto pack = sosta boro pack; baki trap."""
     rng = np.random.default_rng(3)
     stores = list(online_data.STORE_FILES)
     rows = []
@@ -119,8 +118,7 @@ def make_trap_savings(count: int = 120) -> pd.DataFrame:
         trap = number % 4 == 0
         ratio = 1.5 if trap else 5.0
         small_unit = 100.0 * rng.uniform(0.9, 1.1)
-        # Store and category follow other cycles than the trap, so only the size ratio
-        # (and the prices) can tell a trap apart.
+        # Shop ar category trap er sathe mile na, tai shudhu size ratio diye bojha jay
         rows.append({
             "store": stores[(number // 4) % 4], "product": f"item {number} big",
             "category": ("Oil & ghee", "Dairy", "Pulses")[number % 3], "unit": "kg",

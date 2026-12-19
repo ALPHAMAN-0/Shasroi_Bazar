@@ -32,7 +32,7 @@ MAX_BUDGET = 1000000
 BUDGET_CLOSE_PERCENT = 90
 BUDGET_FULL_PERCENT = 100
 
-# Final-term extension: online shop prices (BD_Products_CSV, collected 10-12 Nov 2026)
+# Final-term: online shop er dam (BD_Products_CSV, 10-12 Nov 2026)
 ONLINE_FOLDER = DATA_FOLDER / "online"
 ONLINE_RAW_FOLDER = ONLINE_FOLDER / "raw"
 ONLINE_CLEAN_FILE = ONLINE_FOLDER / "products_clean.csv"
@@ -48,8 +48,7 @@ ONLINE_PRICE_CHECK_FILE = ONLINE_FOLDER / "price_check.csv"
 ONLINE_MAX_LITRES = 50
 ONLINE_MAX_KG = 100
 
-# Product photos (Online Shops tab): they stay in the source repository and are downloaded the
-# first time a product is opened, then kept in ONLINE_PHOTO_FOLDER (not part of git).
+# Product photo: dorkar hole download hoy, ei folder e thake (git e na)
 ONLINE_PHOTO_FOLDER = ONLINE_FOLDER / "images"
 ONLINE_PHOTO_SOURCE = ("https://raw.githubusercontent.com/ALPHAMAN-0/BD_Products_CSV/"
                        "0c1cbcd98070cc9fc289180e17d75c82beb6db03")

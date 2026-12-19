@@ -1,9 +1,4 @@
-"""The online shop prices inside the app (final-term extension).
-
-OnlinePrices reads the files made by online_data.py and online_analysis.py and answers the
-questions the Online Shops tab asks: search the products, compare the ten staples with the
-WFP market prices, and check whether a price is fair.
-"""
+"""App er Online Shops tab er data: search, staple compare ar dam check."""
 
 from pathlib import Path
 
@@ -19,7 +14,7 @@ ALL_CATEGORIES = "All categories"
 
 
 def robust_spread(residual) -> float:
-    """1.4826 x the median absolute deviation (the same as online_analysis.robust_spread)."""
+    """1.4826 x MAD (online_analysis.robust_spread er moto)."""
     residual = np.asarray(residual, dtype=float)
     return float(1.4826 * np.median(np.abs(residual - np.median(residual))))
 
@@ -60,7 +55,7 @@ class OnlinePrices:
                 checked, on=keys, how="left")
             merged["level"] = merged["level"].fillna("")
             self.products = merged
-            # The spread of log(price / fair price) turns a difference into a z-score.
+            # log(dam / fair dam) er spread diye z-score ber kori
             has_fair = merged["fair_price"].notna()
             residual = np.log(merged.loc[has_fair, "price"] / merged.loc[has_fair, "fair_price"])
             self.spread = robust_spread(residual) if has_fair.sum() > 1 else None
@@ -102,7 +97,7 @@ class OnlinePrices:
         }
 
     def train_model(self) -> None:
-        """Fit the price model on every product that is not an outlier (a few seconds)."""
+        """Outlier chara sob product e dam er model train kori (koyek second)."""
         import online_analysis
 
         usable = self.products[~self.products["is_outlier"]]
@@ -116,7 +111,7 @@ class OnlinePrices:
             self.spread = robust_spread(residual)
 
     def check_price(self, name: str, store: str, price_text) -> dict:
-        """Fair price for a product name in a store, and the alert level of the given price."""
+        """Shop er product er fair dam ar deya dam er alert level."""
         import online_analysis
 
         name = online_data.tidy_text(name)

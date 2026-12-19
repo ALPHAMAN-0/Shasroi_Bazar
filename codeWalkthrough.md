@@ -153,7 +153,7 @@ MAX_BUDGET = 1000000
 BUDGET_CLOSE_PERCENT = 90
 BUDGET_FULL_PERCENT = 100
 
-# Final-term extension: online shop prices (BD_Products_CSV, collected 10-12 Nov 2026)
+# Final-term: online shop er dam (BD_Products_CSV, 10-12 Nov 2026)
 ONLINE_FOLDER = DATA_FOLDER / "online"
 ONLINE_RAW_FOLDER = ONLINE_FOLDER / "raw"
 ONLINE_CLEAN_FILE = ONLINE_FOLDER / "products_clean.csv"
@@ -398,17 +398,17 @@ BazarError আমাদের base error, Python-এর Exception থেকে i
 
 ### এক base class, এক জায়গায় ধরা
 
-[`Shasroi_Bazar/gui.py`, lines 293-300](Shasroi_Bazar/gui.py#L293-L300) (important lines: 295, 298, 299)
+[`Shasroi_Bazar/gui.py`, lines 303-310](Shasroi_Bazar/gui.py#L303-L310) (important lines: 305, 308, 309)
 
 ```python
-product_id = self.product_labels.get(self.add_product.get())
-if product_id is None:
-    return
-product = self.manager.products[product_id]
-reference = product.reference_price
-reference_text = f"Tk {reference:.2f}" if reference else "not set"
-kind = "perishable" if product.is_perishable() else "normal"
-self.product_info.config(text=f"Unit: {product.unit}   |   "
+def save_price(self) -> None:
+    product_id = self.product_labels.get(self.add_product.get())
+    try:
+        record = self.manager.add_price(product_id, self.add_market.get(),
+                                        self.add_date.get(), self.add_price.get())
+    except BazarError as error:
+        messagebox.showerror("Could not save", str(error))
+        return
 ```
 
 তাই window শুধু except BazarError লিখেই তিনটাই ধরতে পারে। তখন একটা error box দেখায়, অ্যাপ crash করে না।
@@ -1059,31 +1059,31 @@ save_report() পুরো summary টা reports folder এ আজকের dat
 
 ### BazarApp: পুরো app একটা window
 
-[`Shasroi_Bazar/gui.py`, lines 98-119](Shasroi_Bazar/gui.py#L98-L119) (important lines: 98, 107, 109, 116)
+[`Shasroi_Bazar/gui.py`, lines 108-129](Shasroi_Bazar/gui.py#L108-L129) (important lines: 108, 117, 119, 126)
 
 ```python
-        self.note.pack(fill="x")
+self.manager = manager or BazarManager()
+self.online = online or OnlinePrices()
+self.product_labels = self.manager.product_labels()
 
-    def show(self, value: str, note: str, colour: str = theme.TEXT) -> None:
-        self.value.config(text=value, fg=colour)
-        self.note.config(text=note)
+self.title("BazarWatch BD - Food Price Tracker")
+self.fit_to_screen()
+theme.apply_theme(self)
 
+self.build_header()
+self.build_summary_cards()
 
-class BazarApp(tk.Tk):
-    def __init__(self, manager: BazarManager | None = None, online: OnlinePrices | None = None):
-        super().__init__()
-        self.manager = manager or BazarManager()
-        self.online = online or OnlinePrices()
-        self.product_labels = self.manager.product_labels()
-
-        self.title("BazarWatch BD - Food Price Tracker")
-        self.fit_to_screen()
-        theme.apply_theme(self)
-
-        self.build_header()
-        self.build_summary_cards()
-
-        notebook = ttk.Notebook(self)
+notebook = ttk.Notebook(self)
+notebook.pack(fill="both", expand=True, padx=16, pady=(0, 12))
+self.add_tab = ttk.Frame(notebook, padding=16)
+self.records_tab = ttk.Frame(notebook, padding=14)
+self.stats_tab = ttk.Frame(notebook, padding=14)
+self.basket_tab = ttk.Frame(notebook, padding=14)
+self.online_tab = OnlineTab(notebook, self)
+notebook.add(self.add_tab, text="Add Price")
+notebook.add(self.records_tab, text="Records")
+notebook.add(self.stats_tab, text="Statistics")
+notebook.add(self.basket_tab, text="My Basket")
 ```
 
 BazarApp হলো tk.Tk এর subclass, শুরুতে সে BazarManager আর OnlinePrices বানায়। তারপর header, চারটা summary card আর ttk.Notebook দিয়ে tab গুলো তৈরি হয়।
@@ -1096,21 +1096,21 @@ BazarApp হলো tk.Tk এর subclass, শুরুতে সে BazarManager
 
 ### Button click থেকে BazarManager
 
-[`Shasroi_Bazar/gui.py`, lines 293-304](Shasroi_Bazar/gui.py#L293-L304) (important lines: 296, 298, 299, 302)
+[`Shasroi_Bazar/gui.py`, lines 303-314](Shasroi_Bazar/gui.py#L303-L314) (important lines: 306, 308, 309, 312)
 
 ```python
-    product_id = self.product_labels.get(self.add_product.get())
-    if product_id is None:
-        return
-    product = self.manager.products[product_id]
-    reference = product.reference_price
-    reference_text = f"Tk {reference:.2f}" if reference else "not set"
-    kind = "perishable" if product.is_perishable() else "normal"
-    self.product_info.config(text=f"Unit: {product.unit}   |   "
-                                  f"Reference price: {reference_text}   |   Type: {kind}")
-
 def save_price(self) -> None:
     product_id = self.product_labels.get(self.add_product.get())
+    try:
+        record = self.manager.add_price(product_id, self.add_market.get(),
+                                        self.add_date.get(), self.add_price.get())
+    except BazarError as error:
+        messagebox.showerror("Could not save", str(error))
+        return
+
+    self.show_result(record)
+    self.add_price.delete(0, "end")
+    self.refresh_all()
 ```
 
 Save price চাপলে save_price() form এর লেখাগুলো সোজা manager.add_price() কে দেয়। ভুল ইনপুট হলে manager BazarError তোলে, আর messagebox.showerror() সেটা দেখায়। ঠিক থাকলে show_result() badge দেখায় আর refresh_all() সব tab নতুন করে আঁকে।
@@ -1123,26 +1123,26 @@ Search box আর product filter দিয়ে manager.search() ডাকা �
 
 ### EditDialog: price বদলানোর ছোট window
 
-[`Shasroi_Bazar/gui.py`, lines 840-856](Shasroi_Bazar/gui.py#L840-L856) (important lines: 846, 850, 853, 856)
+[`Shasroi_Bazar/gui.py`, lines 948-964](Shasroi_Bazar/gui.py#L948-L964) (important lines: 954, 958, 961, 964)
 
 ```python
-    self.after(PHOTO_POLL_MS, self.poll_photo)
+    buttons = ttk.Frame(frame)
+    buttons.grid(row=4, column=0, columnspan=2, sticky="e", pady=(14, 0))
+    ttk.Button(buttons, text="Cancel", command=self.destroy).pack(side="right")
+    ttk.Button(buttons, text="Save", style="Accent.TButton",
+               command=self.save).pack(side="right", padx=8)
 
-def download_photo(self, store: str, image_path: str, path) -> None:
-    """Runs in a helper thread, so the window does not freeze. It must not touch any
-    widget (Tk is not thread-safe): it only puts the result in the queue."""
-    try:
-        online_photos.fetch_photo(store, image_path)
-        self.photo_results.put((path, ""))
-    except online_photos.PhotoError as error:
-        self.photo_results.put((path, str(error)))
-    except Exception as error:      # never leave poll_photo waiting forever
-        self.photo_results.put((path, f"The photo could not be shown: {error}"))
+    self.grab_set()
 
-def poll_photo(self) -> None:
-    """Check (on the window's own thread) whether a download has finished."""
+def save(self) -> None:
     try:
-        path, error = self.photo_results.get_nowait()
+        self.app.manager.update_price(self.record.record_id, self.market.get(),
+                                      self.date.get(), self.price.get())
+    except BazarError as error:
+        messagebox.showerror("Could not save", str(error), parent=self)
+        return
+    self.destroy()
+    self.app.refresh_all()
 ```
 
 grab_set() এর জন্য dialog খোলা থাকলে মূল window এ click করা যায় না। Save চাপলে update_price() চলে, ভুল হলে message box আসে, ঠিক হলে dialog বন্ধ হয়।
@@ -1161,18 +1161,18 @@ grab_set() এর জন্য dialog খোলা থাকলে মূল win
 
 ### Error হলেও app চলতে থাকে
 
-[`Shasroi_Bazar/gui.py`, lines 138-146](Shasroi_Bazar/gui.py#L138-L146) (important lines: 138, 139, 140, 142)
+[`Shasroi_Bazar/gui.py`, lines 148-156](Shasroi_Bazar/gui.py#L148-L156) (important lines: 148, 149, 150, 152)
 
 ```python
-    if self.manager.problems:
-        messagebox.showwarning("Data problems", "\n".join(self.manager.problems))
+def report_callback_exception(self, exc_type, exc_value, exc_traceback):
+    messagebox.showerror("Unexpected error",
+                         f"Something went wrong: {exc_value}\nThe app is still running.")
 
-def fit_to_screen(self) -> None:
-    factor = theme.screen_factor(self)
-    width = min(int(WINDOW_WIDTH * factor), self.winfo_screenwidth() - 40)
-    height = min(int(WINDOW_HEIGHT * factor), self.winfo_screenheight() - TASKBAR_ROOM)
-    self.geometry(f"{width}x{height}+20+10")
-    self.minsize(int(900 * factor), int(560 * factor))
+def refresh_all(self) -> None:
+    self.refresh_summary()
+    self.refresh_records()
+    self.refresh_stats()
+    self.refresh_basket()
 ```
 
 অপ্রত্যাশিত error হলে Tkinter report_callback_exception() ডাকে, আমরা সেটা message box এ দেখাই। তাই app বন্ধ হয় না, আর প্রতিটা পরিবর্তনের পর refresh_all() সব কিছু নতুন করে দেখায়।
@@ -1195,7 +1195,7 @@ def fit_to_screen(self) -> None:
 
 ### OnlinePrices.load(): ফাইল থেকে fair price
 
-[`Shasroi_Bazar/online_manager.py`, lines 50-66](Shasroi_Bazar/online_manager.py#L50-L66) (important lines: 53, 59, 65, 66)
+[`Shasroi_Bazar/online_manager.py`, lines 45-61](Shasroi_Bazar/online_manager.py#L45-L61) (important lines: 48, 54, 60, 61)
 
 ```python
 self.products["fair_price"] = np.nan
@@ -1211,7 +1211,7 @@ else:
         checked, on=keys, how="left")
     merged["level"] = merged["level"].fillna("")
     self.products = merged
-    # The spread of log(price / fair price) turns a difference into a z-score.
+    # log(dam / fair dam) er spread diye z-score ber kori
     has_fair = merged["fair_price"].notna()
     residual = np.log(merged.loc[has_fair, "price"] / merged.loc[has_fair, "fair_price"])
     self.spread = robust_spread(residual) if has_fair.sum() > 1 else None
@@ -1221,7 +1221,7 @@ load() আগে clean CSV পড়ে, তারপর price_check.csv থে�
 
 ### search(): filter আর per unit সাজানো
 
-[`Shasroi_Bazar/online_manager.py`, lines 76-93](Shasroi_Bazar/online_manager.py#L76-L93) (important lines: 77, 88, 92, 93)
+[`Shasroi_Bazar/online_manager.py`, lines 71-88](Shasroi_Bazar/online_manager.py#L71-L88) (important lines: 72, 83, 87, 88)
 
 ```python
 def stores(self) -> list:
@@ -1248,42 +1248,46 @@ search() store আর category দিয়ে filter করে, তারপর
 
 ### OnlineTab: products table ভরা
 
-[`Shasroi_Bazar/gui.py`, lines 750-771](Shasroi_Bazar/gui.py#L750-L771) (important lines: 755, 757, 758, 765)
+[`Shasroi_Bazar/gui.py`, lines 789-814](Shasroi_Bazar/gui.py#L789-L814) (important lines: 797, 799, 801, 808)
 
 ```python
-form = tk.Frame(panel, bg=theme.SOFT)
-form.pack(anchor="w", pady=(6, 4), fill="x")
-tk.Label(form, text="Product", bg=theme.SOFT, fg=theme.TEXT, font=theme.NORMAL).grid(
-    row=0, column=0, sticky="w")
-self.check_name = ttk.Entry(form, width=30)
-self.check_name.grid(row=0, column=1, sticky="w", padx=(8, 0), pady=2)
-tk.Label(form, text="Store", bg=theme.SOFT, fg=theme.TEXT, font=theme.NORMAL).grid(
-    row=1, column=0, sticky="w")
-self.check_store = ttk.Combobox(form, values=self.online.stores()[1:],
-                                state="readonly", width=16)
-self.check_store.current(0)
-self.check_store.grid(row=1, column=1, sticky="w", padx=(8, 0), pady=2)
-tk.Label(form, text="Price (Tk)", bg=theme.SOFT, fg=theme.TEXT, font=theme.NORMAL).grid(
-    row=2, column=0, sticky="w")
-price_row = tk.Frame(form, bg=theme.SOFT)
-price_row.grid(row=2, column=1, sticky="w", padx=(8, 0), pady=2)
-self.check_price_entry = ttk.Entry(price_row, width=10)
-self.check_price_entry.pack(side="left")
-self.check_price_entry.bind("<Return>", lambda event: self.check_price())
-ttk.Button(price_row, text="Check", style="Accent.TButton",
-           command=self.check_price).pack(side="left", padx=8)
-
+def refresh_products(self) -> None:
+    clear_table(self.products_table)
+    self.shown_products = []
+    self.photo_wanted = None
+    self.show_photo_message(PHOTO_HINT)
+    if not self.online.has_data():
+        self.products_count.config(text=" ".join(self.online.problems))
+        return
+    found = self.online.search(self.search_entry.get(), self.store_box.get(),
+                               self.category_box.get())
+    self.shown_products = list(found.head(ONLINE_ROWS_SHOWN).itertuples())
+    for index, row in enumerate(self.shown_products):
+        level = row.level if row.level in config.ALERT_LEVELS else "Normal"
+        pack = "-" if pd_missing(row.size_value) else f"{row.size_value:g} {row.size_unit}"
+        unit_price = ("-" if pd_missing(row.unit_price)
+                      else f"{row.unit_price:,.2f} / {row.base_unit}")
+        add_row(self.products_table, index, row_id=str(index), level=level, values=(
+            row.store, row.name, pack, f"{row.price:,.2f}", unit_price,
+            "-" if pd_missing(row.fair_price) else f"{row.fair_price:,.0f}",
+            row.level or "outlier",
+        ))
+    shown = min(len(found), ONLINE_ROWS_SHOWN)
+    self.products_count.config(
+        text=f"Showing {shown:,} of {len(found):,} products, by unit (kg, L, pieces), "
+             f"cheapest per unit first. Fair price = the model's guess; "
+             f"Watch / Spike = far above it.")
 ```
 
 Tab টা box গুলোর মান নিয়ে self.online.search() ডাকে, আর প্রথম 400 টা row দেখায়। Level অনুযায়ী row এর রং হয়, আর যাদের fair price নেই সেই outlier এ লেখা থাকে 'outlier'।
 
 ### train_model(): প্রথম check এ একবার
 
-[`Shasroi_Bazar/online_manager.py`, lines 104-116](Shasroi_Bazar/online_manager.py#L104-L116) (important lines: 108, 111)
+[`Shasroi_Bazar/online_manager.py`, lines 99-111](Shasroi_Bazar/online_manager.py#L99-L111) (important lines: 103, 106)
 
 ```python
 def train_model(self) -> None:
-    """Fit the price model on every product that is not an outlier (a few seconds)."""
+    """Outlier chara sob product e dam er model train kori (koyek second)."""
     import online_analysis
 
     usable = self.products[~self.products["is_outlier"]]
@@ -1301,7 +1305,7 @@ train_model() outlier বাদে সব product এ PriceModel train করে
 
 ### check_price(): fair price, শতাংশ, z, level
 
-[`Shasroi_Bazar/online_manager.py`, lines 125-146](Shasroi_Bazar/online_manager.py#L125-L146) (important lines: 127, 129, 139, 140)
+[`Shasroi_Bazar/online_manager.py`, lines 120-141](Shasroi_Bazar/online_manager.py#L120-L141) (important lines: 122, 124, 134, 135)
 
 ```python
 if store not in online_data.STORE_FILES:
@@ -1332,27 +1336,27 @@ return {
 
 ### Check বোতাম আর রঙিন badge
 
-[`Shasroi_Bazar/gui.py`, lines 785-802](Shasroi_Bazar/gui.py#L785-L802) (important lines: 786, 788, 794, 797)
+[`Shasroi_Bazar/gui.py`, lines 893-910](Shasroi_Bazar/gui.py#L893-L910) (important lines: 894, 896, 902, 905)
 
 ```python
-    self.store_box.current(0)
-    self.category_box.current(0)
-    self.refresh_products()
-
-def refresh_products(self) -> None:
-    clear_table(self.products_table)
-    self.shown_products = []
-    self.photo_wanted = None
-    self.show_photo_message(PHOTO_HINT)
-    if not self.online.has_data():
-        self.products_count.config(text=" ".join(self.online.problems))
+def check_price(self) -> None:
+    self.check_details.config(text="Working... (the first check trains the model, "
+                                   "a few seconds)")
+    self.update_idletasks()
+    try:
+        result = self.online.check_price(self.check_name.get(), self.check_store.get(),
+                                         self.check_price_entry.get())
+    except BazarError as error:
+        self.check_badge.config(text="", bg=theme.SOFT)
+        self.check_details.config(text=str(error))
         return
-    found = self.online.search(self.search_entry.get(), self.store_box.get(),
-                               self.category_box.get())
-    self.shown_products = list(found.head(ONLINE_ROWS_SHOWN).itertuples())
-    for index, row in enumerate(self.shown_products):
-        level = row.level if row.level in config.ALERT_LEVELS else "Normal"
-        pack = "-" if pd_missing(row.size_value) else f"{row.size_value:g} {row.size_unit}"
+    level = result["level"]
+    self.check_badge.config(text=level, bg=theme.BADGE_COLOURS[level])
+    self.check_details.config(text=(
+        f"Fair price Tk {result['fair_price']:,.0f}, yours Tk {result['price']:,.0f} "
+        f"({result['percent']:+.0f}%), z = {result['z']:.2f}\n"
+        f"{result['category']}, pack {result['size']}. "
+        f"Watch from z {config.ONLINE_WATCH_Z:g}, Spike from z {config.ONLINE_SPIKE_Z:g}."))
 ```
 
 Check চাপলে আগে 'Working...' দেখায়, update_idletasks() সেটা সাথে সাথে আঁকে। ভুল হলে message box নয়, নিচের লেখাতেই error আসে, আর badge এর রং level অনুযায়ী হয়।
@@ -1421,7 +1425,7 @@ Chaldal এ Teer Sugar 1kg Tk 300 হলে fair price Tk 112, মানে +169
 
 ### raw ফাইল পড়া: load_raw()
 
-[`Shasroi_Bazar/online_data.py`, lines 359-370](Shasroi_Bazar/online_data.py#L359-L370) (important lines: 363, 366, 368, 370)
+[`Shasroi_Bazar/online_data.py`, lines 328-339](Shasroi_Bazar/online_data.py#L328-L339) (important lines: 332, 335, 337, 339)
 
 ```python
 def load_raw(folder=config.ONLINE_RAW_FOLDER) -> pd.DataFrame:
@@ -1474,7 +1478,7 @@ clean() ধাপে ধাপে চলে, আর প্রতিটা ধা
 
 ### লেখা গোছানো: tidy_text() আর search_text()
 
-[`Shasroi_Bazar/online_data.py`, lines 238-251](Shasroi_Bazar/online_data.py#L238-L251) (important lines: 239, 240, 247, 249)
+[`Shasroi_Bazar/online_data.py`, lines 217-230](Shasroi_Bazar/online_data.py#L217-L230) (important lines: 218, 219, 226, 228)
 
 ```python
 def tidy_text(text: str) -> str:
@@ -1485,7 +1489,7 @@ def tidy_text(text: str) -> str:
 
 
 def search_text(text: str) -> str:
-    """Lower-case text with spaces around punctuation, used for matching rules."""
+    """Rule match er jonno lower-case text, punctuation er pashe space."""
     text = tidy_text(text).lower()
     text = re.sub(r"(\d),(\d)", r"\1\2", text)
     text = re.sub(r"[\-_/|,;:!?\[\]{}\"'`]+", " ", text)
@@ -1497,10 +1501,10 @@ tidy_text() Unicode-কে NFKC-তে আনে, বাঁকা quote, dash �
 
 ### একই unit-এর নানা বানান
 
-[`Shasroi_Bazar/online_data.py`, lines 38-56](Shasroi_Bazar/online_data.py#L38-L56) (important lines: 41, 47, 50, 55)
+[`Shasroi_Bazar/online_data.py`, lines 21-38](Shasroi_Bazar/online_data.py#L21-L38) (important lines: 24, 30, 33, 37)
 
 ```python
-# Pack sizes. Strength in mg (medicine) is not a pack size, so it is left out.
+# Pack size; medicine er mg strength pack size na
 UNIT_WORDS = {
     "kg": "kg", "kgs": "kg", "kilo": "kg",
     "g": "g", "gm": "g", "gms": "g", "gram": "g", "grams": "g", "gr": "g", "grm": "g",
@@ -1515,8 +1519,7 @@ SIZE_PATTERN = re.compile(
 MULTI_PACK_PATTERN = re.compile(r"(\d+)\s*[x×*]\s*(\d+(?:\.\d+)?)\s*(" +
                                 "|".join(sorted(UNIT_WORDS, key=len, reverse=True)) +
                                 r")(?![a-z])")
-# '100(±)10gm', '185(±65)gm' and '± 25 gm': the number after ± is how much the weight may
-# differ, not the pack size, so it is removed before the size is read.
+# '±' er porer number ojon er tolerance, pack size na, tai bad dei
 TOLERANCE_PATTERN = re.compile(
     r"\(\s*±\s*\)\s*\d+(?:\.\d+)?|\(\s*±\s*\d+(?:\.\d+)?\s*\)|±\s*\d+(?:\.\d+)?\s*")
 ```
@@ -1525,7 +1528,7 @@ TOLERANCE_PATTERN = re.compile(
 
 ### parse_size(): নাম থেকে প্যাকের সাইজ
 
-[`Shasroi_Bazar/online_data.py`, lines 285-306](Shasroi_Bazar/online_data.py#L285-L306) (important lines: 285, 286, 291, 297)
+[`Shasroi_Bazar/online_data.py`, lines 259-280](Shasroi_Bazar/online_data.py#L259-L280) (important lines: 259, 260, 265, 271)
 
 ```python
 text = RANGE_PATTERN.sub(" ", tidy_text(text).lower())
@@ -1556,19 +1559,18 @@ if hali:
 
 ### সাইজের sanity rules
 
-[`Shasroi_Bazar/online_data.py`, lines 262-276](Shasroi_Bazar/online_data.py#L262-L276) (important lines: 264, 265, 272, 274)
+[`Shasroi_Bazar/online_data.py`, lines 241-254](Shasroi_Bazar/online_data.py#L241-L254) (important lines: 243, 244, 250, 252)
 
 ```python
 def read_number(text: str) -> float:
-    """'025' in 'Juice 025L' means 0.25, so a leading zero starts the decimals."""
+    """'025' mane 0.25: shurur zero theke decimal shuru."""
     if len(text) > 1 and text.startswith("0") and "." not in text:
         return float("0." + text[1:])
     return float(text)
 
 
 def fix_unit(value: float, unit: str) -> tuple:
-    """Shops sometimes write 'l' for ml and 'kg' for g ('Lemon Can-250l'). No pack in these
-    shops holds 50 litres or 100 kg, so bigger numbers are read as ml or g."""
+    """Number onek boro hole 'l' ke ml, 'kg' ke g dhori."""
     if unit == "L" and value >= config.ONLINE_MAX_LITRES:
         return value, "ml"
     if unit == "kg" and value >= config.ONLINE_MAX_KG:
@@ -1580,16 +1582,11 @@ read_number(): Juice 025L মানে 0.25 L। fix_unit(): 50 বা বেশ
 
 ### Chaldal: সাইজ ছবির ফাইল নামে
 
-[`Shasroi_Bazar/online_data.py`, lines 313-326](Shasroi_Bazar/online_data.py#L313-L326) (important lines: 320, 323, 324, 326)
+[`Shasroi_Bazar/online_data.py`, lines 287-295](Shasroi_Bazar/online_data.py#L287-L295) (important lines: 289, 292, 293, 295)
 
 ```python
 def pack_size(name: str, image_path: str, store: str) -> tuple:
-    """Pack size from the name, or from the picture's file name when the name has none.
-
-    Chaldal mostly leaves the size out of its names, but its picture names have it. Their
-    first number is the '±' amount when the name has one ('...-25-gm-250-gm' is 250 g), and
-    they drop the decimal point (1.5 L is '15-ltr'), so the name is always tried first.
-    """
+    """Naam theke size, na pele picture er file naam theke."""
     value, unit = parse_size(name)
     if unit is not None:
         return value, unit
@@ -1603,10 +1600,10 @@ Chaldal নামে সাইজ প্রায় লেখে না, কি
 
 ### quantity, base_unit আর unit_price
 
-[`Shasroi_Bazar/online_data.py`, lines 419-428](Shasroi_Bazar/online_data.py#L419-L428) (important lines: 424, 425, 426)
+[`Shasroi_Bazar/online_data.py`, lines 384-393](Shasroi_Bazar/online_data.py#L384-L393) (important lines: 389, 390, 391)
 
 ```python
-# 4. Pack size and unit, from the name or the picture's file name.
+# 4. Naam ba picture er file naam theke pack size ar unit
 sizes = [pack_size(n, p, s) for n, p, s in
          zip(data["name"], data["image_path"], data["store"])]
 data["size_value"] = [value for value, _ in sizes]
@@ -1622,7 +1619,7 @@ base_unit হয় kg, L বা pcs, আর quantity সেই unit-এ পর�
 
 ### 16টা category আর 10টা staple
 
-[`Shasroi_Bazar/online_data.py`, lines 329-343](Shasroi_Bazar/online_data.py#L329-L343) (important lines: 331, 334, 340, 341)
+[`Shasroi_Bazar/online_data.py`, lines 298-312](Shasroi_Bazar/online_data.py#L298-L312) (important lines: 300, 303, 309, 310)
 
 ```python
 def find_category(name: str, store: str) -> str:
@@ -1646,11 +1643,11 @@ find_category() 15টা keyword নিয়ম ক্রমে মেলায
 
 ### product_key: দুই দোকানে একই product
 
-[`Shasroi_Bazar/online_data.py`, lines 346-356](Shasroi_Bazar/online_data.py#L346-L356) (important lines: 349, 351, 355, 356)
+[`Shasroi_Bazar/online_data.py`, lines 315-325](Shasroi_Bazar/online_data.py#L315-L325) (important lines: 318, 320, 324, 325)
 
 ```python
 def product_key(name: str, size_value, size_unit) -> str:
-    """Words of the name, sorted, plus the pack size: equal for the same product in two shops."""
+    """Naam er word (sorted) + pack size: 2 shop e same product er same key."""
     text = TOLERANCE_PATTERN.sub(" ", search_text(name))
     text = SIZE_PATTERN.sub(" ", text)
     text = re.sub(r"[^a-z0-9ঀ-৿ ]+", " ", text)
@@ -1666,10 +1663,10 @@ product_key() সাইজ সরিয়ে শব্দ সাজায়, p
 
 ### duplicate আর দামের টাইপো
 
-[`Shasroi_Bazar/online_data.py`, lines 430-449](Shasroi_Bazar/online_data.py#L430-L449) (important lines: 433, 440, 446)
+[`Shasroi_Bazar/online_data.py`, lines 395-412](Shasroi_Bazar/online_data.py#L395-L412) (important lines: 398, 404, 409)
 
 ```python
-# 5. Exact duplicates: same store, name, price and pack size.
+# 5. Exact duplicate: same shop, naam, dam ar size
 data["product_key"] = [product_key(n, v, u) for n, v, u in
                        zip(data["name"], data["size_value"], data["size_unit"])]
 duplicate = data.duplicated(["store", "product_key", "price"], keep="first")
@@ -1677,14 +1674,12 @@ log.append(("Exact duplicate rows (dropped)", int(duplicate.sum()),
             "same store, name, size and price"))
 data = data[~duplicate].copy()
 
-# Same product, different prices (Prince Bazar's two branches, Arogga strengths): kept,
-# but counted, so averages per product can use one price per product.
+# Same product, alada dam (2 branch, strength): rakhi, kintu guni
 data["name_repeats"] = data.groupby(["store", "product_key"])["price"].transform("size")
 log.append(("Rows that share a name and size with another price (kept)",
             int((data["name_repeats"] > 1).sum()), "two branches or strengths"))
 
-# 6. Price errors. Anything over the app's own price limit is a typing error at a grocery
-# shop (the 800,000 Tk exercise book); real medicine can cost that much, so Arogga is kept.
+# 6. Dam er bhul: grocery te limit er beshi hole typing bhul; Arogga rakhi
 too_high = (data["price"] > config.MAX_PRICE) & (data["store"] != PHARMACY_STORE)
 log.append((f"Grocery prices over Tk {config.MAX_PRICE:,} (dropped as typos)",
             int(too_high.sum()), "; ".join(data.loc[too_high, "name"].head(3))))
@@ -1695,11 +1690,11 @@ data = data[~too_high].copy()
 
 ### robust z-score: robust_outliers()
 
-[`Shasroi_Bazar/online_data.py`, lines 373-380](Shasroi_Bazar/online_data.py#L373-L380) (important lines: 375, 376, 379, 380)
+[`Shasroi_Bazar/online_data.py`, lines 342-349](Shasroi_Bazar/online_data.py#L342-L349) (important lines: 344, 345, 348, 349)
 
 ```python
 def robust_outliers(log_prices: pd.Series, limit: float) -> pd.Series:
-    """True where a log price is far from the median, measured in MADs (robust z-score)."""
+    """Log dam median theke onek dure hole True (robust z-score)."""
     median = log_prices.median()
     mad = (log_prices - median).abs().median()
     if mad == 0 or pd.isna(mad):
@@ -1712,19 +1707,17 @@ mean আর std বড় দামে টেনে যায়, তাই এ�
 
 ### outlier: flag হয়, বাদ না
 
-[`Shasroi_Bazar/online_data.py`, lines 457-470](Shasroi_Bazar/online_data.py#L457-L470) (important lines: 459, 460, 467, 470)
+[`Shasroi_Bazar/online_data.py`, lines 420-431](Shasroi_Bazar/online_data.py#L420-L431) (important lines: 421, 422, 428, 431)
 
 ```python
-# Outliers: prices far from the rest of their category (robust z-score on log price).
-# They are flagged, not dropped, because most are real (a 20 kg rice sack, cancer drugs).
+# Outlier: category theke onek dure; flag kori, bad dei na (beshir bhag asol)
 log_price = np.log(data["price"])
 data["is_outlier"] = log_price.groupby(data["category"]).transform(
     lambda s: robust_outliers(s, config.ONLINE_OUTLIER_Z))
 log.append((f"Price outliers in their category (robust z > {config.ONLINE_OUTLIER_Z:g}), "
             "flagged", int(data["is_outlier"].sum()), "kept, but left out of the model"))
 
-# Staples: the price per kg must be close to the other packs of the same staple. A 5 kg
-# bag that the shop labelled "Rice-Kg" gives a price per kg five times too high.
+# Staple: per-kg dam onno pack er kachakachi hote hobe ('Rice-Kg' bhul dhori)
 wrong_unit = unlikely_unit_price(data)
 log.append(("Staple packs with an unlikely price per kg, flagged", int(wrong_unit.sum()),
             "; ".join(data.loc[wrong_unit, "name"].head(3))))
@@ -1735,7 +1728,7 @@ data["is_outlier"] = data["is_outlier"] | wrong_unit
 
 ### main(): products_clean.csv সেভ
 
-[`Shasroi_Bazar/online_data.py`, lines 483-494](Shasroi_Bazar/online_data.py#L483-L494) (important lines: 489, 490, 492)
+[`Shasroi_Bazar/online_data.py`, lines 444-455](Shasroi_Bazar/online_data.py#L444-L455) (important lines: 450, 451, 453)
 
 ```python
 def main() -> int:
@@ -1766,7 +1759,7 @@ main() clean() চালিয়ে টেবিলটা products_clean.csv-�
 
 ### store_summary(): দোকান ধরে সারাংশ
 
-[`Shasroi_Bazar/online_analysis.py`, lines 82-94](Shasroi_Bazar/online_analysis.py#L82-L94) (important lines: 83, 84, 90, 94)
+[`Shasroi_Bazar/online_analysis.py`, lines 73-85](Shasroi_Bazar/online_analysis.py#L73-L85) (important lines: 74, 75, 81, 85)
 
 ```python
 def store_summary(data: pd.DataFrame) -> pd.DataFrame:
@@ -1800,11 +1793,11 @@ groupby দিয়ে দোকান ধরে product সংখ্যা, �
 
 ### staple_comparison(): 10টা staple বনাম বাজার
 
-[`Shasroi_Bazar/online_analysis.py`, lines 126-147](Shasroi_Bazar/online_analysis.py#L126-L147) (important lines: 128, 129, 139, 141)
+[`Shasroi_Bazar/online_analysis.py`, lines 117-138](Shasroi_Bazar/online_analysis.py#L117-L138) (important lines: 119, 120, 130, 132)
 
 ```python
 def staple_comparison(data: pd.DataFrame, wfp: pd.DataFrame) -> pd.DataFrame:
-    """For each of the ten app products: WFP market price next to the online prices."""
+    """App er 10 ta product: WFP bazar dam ar online dam pashapashi."""
     staples = data[data["staple_id"].notna() & ~data["is_outlier"]]
     per_store = staples.pivot_table(index="staple_id", columns="store", values="unit_price",
                                     aggfunc="median")
@@ -1843,14 +1836,11 @@ outlier বাদ দিয়ে 10টা staple এর প্রতি kg, lit
 
 ### matched_products(): একই product, অনেক দোকান
 
-[`Shasroi_Bazar/online_analysis.py`, lines 152-160](Shasroi_Bazar/online_analysis.py#L152-L160) (important lines: 157, 158, 159)
+[`Shasroi_Bazar/online_analysis.py`, lines 143-148](Shasroi_Bazar/online_analysis.py#L143-L148) (important lines: 145, 146, 147)
 
 ```python
 def matched_products(data: pd.DataFrame) -> pd.DataFrame:
-    """The same product (same name words and pack size) sold by two or more stores.
-
-    One row per product, one column per store with that store's lowest price for it.
-    """
+    """Ek product (same naam + same size) jeta 2 ba beshi shop e bikri hoy."""
     usable = data[data["size_unit"].notna() & ~data["is_outlier"]]
     prices = usable.groupby(["product_key", "store"])["price"].min().unstack()
     prices = prices[prices.notna().sum(axis=1) >= 2]
@@ -1867,12 +1857,11 @@ product_key হলো নামের শব্দ আর pack size দিয়
 
 ### pack_size_savings(): বড় প্যাকে কি সাশ্রয়?
 
-[`Shasroi_Bazar/online_analysis.py`, lines 210-231](Shasroi_Bazar/online_analysis.py#L210-L231) (important lines: 217, 220, 221, 227)
+[`Shasroi_Bazar/online_analysis.py`, lines 196-216](Shasroi_Bazar/online_analysis.py#L196-L216) (important lines: 202, 205, 206, 212)
 
 ```python
 def pack_size_savings(data: pd.DataFrame) -> pd.DataFrame:
-    """Products a store sells in two or more pack sizes: the largest pack's price per unit
-    compared with the smallest pack's."""
+    """Boro pack er per-unit dam vs choto pack er per-unit dam."""
     usable = data[data["size_unit"].notna() & ~data["is_outlier"]].copy()
     usable["base_name"] = usable["product_key"].str.split("|").str[0]
     usable = usable[usable["base_name"].str.len() > 0]
@@ -1910,7 +1899,7 @@ numeric_correlations() Spearman correlation দেয়, যা rank দেখ�
 
 ### plot_ function: Matplotlib + Seaborn
 
-[`Shasroi_Bazar/online_analysis.py`, lines 665-685](Shasroi_Bazar/online_analysis.py#L665-L685) (important lines: 666, 673, 681)
+[`Shasroi_Bazar/online_analysis.py`, lines 600-620](Shasroi_Bazar/online_analysis.py#L600-L620) (important lines: 601, 608, 616)
 
 ```python
 def setup_charts() -> None:
@@ -1972,7 +1961,7 @@ Feature হলো মডেলকে দেওয়া তথ্য, আর tar
 
 ### Feature টেবিল: model_table()
 
-[`Shasroi_Bazar/online_analysis.py`, lines 261-277](Shasroi_Bazar/online_analysis.py#L261-L277) (important lines: 263, 266, 267, 277)
+[`Shasroi_Bazar/online_analysis.py`, lines 246-261](Shasroi_Bazar/online_analysis.py#L246-L261) (important lines: 248, 251, 252, 261)
 
 ```python
 def model_table(data: pd.DataFrame) -> pd.DataFrame:
@@ -1989,8 +1978,7 @@ def model_table(data: pd.DataFrame) -> pd.DataFrame:
 
 
 def product_groups(data: pd.DataFrame) -> pd.Series:
-    """Rows with the same name words belong together, so a split never puts one size or one
-    store's copy of a product in training and another in testing."""
+    """Same naam er row ek group e, jate train ar test e vag na hoy."""
     return data["product_key"].str.split("|").str[0]
 ```
 
@@ -1998,16 +1986,11 @@ model_table() 7টা feature বানায়: নাম, store, category, un
 
 ### Ridge regression: make_price_model()
 
-[`Shasroi_Bazar/online_analysis.py`, lines 280-295](Shasroi_Bazar/online_analysis.py#L280-L295) (important lines: 287, 289, 292, 295)
+[`Shasroi_Bazar/online_analysis.py`, lines 264-274](Shasroi_Bazar/online_analysis.py#L264-L274) (important lines: 266, 268, 271, 274)
 
 ```python
 def make_price_model(use_characters: bool = True, alpha: float = 1.0) -> Pipeline:
-    """Ridge regression on the log price.
-
-    Inputs: TF-IDF of the words in the name (and of 3-5 letter pieces, which catch brand
-    names and spelling variants), store, category and unit (one-hot), log pack size, and
-    whether the name has a size or a promotion.
-    """
+    """Log dam er upor Ridge regression (naam er TF-IDF, shop, category, size)."""
     text = [("words", TfidfVectorizer(ngram_range=(1, 2), min_df=2, sublinear_tf=True), "name")]
     if use_characters:
         text.append(("letters", TfidfVectorizer(analyzer="char_wb", ngram_range=(3, 5), min_df=3,
@@ -2023,16 +2006,11 @@ TF-IDF নামের শব্দকে সংখ্যায় বদলা�
 
 ### k-nearest neighbours: মিল আছে এমন নাম
 
-[`Shasroi_Bazar/online_analysis.py`, lines 318-331](Shasroi_Bazar/online_analysis.py#L318-L331) (important lines: 326, 330, 331)
+[`Shasroi_Bazar/online_analysis.py`, lines 292-300](Shasroi_Bazar/online_analysis.py#L292-L300) (important lines: 295, 299, 300)
 
 ```python
 def make_neighbours_model(neighbours: int = 5) -> Pipeline:
-    """k-nearest neighbours on the price per kg / litre / piece.
-
-    It finds the products whose names share the most 3-5 letter pieces (cosine similarity
-    of TF-IDF) and the same kind of unit, and averages their log price per unit, closer
-    neighbours counting more. Fit it on log price minus log pack size.
-    """
+    """k-NN: kachakachi naam er product er per-unit dam er gor."""
     features = ColumnTransformer([
         ("letters", TfidfVectorizer(analyzer="char_wb", ngram_range=(3, 5), min_df=2,
                                     sublinear_tf=True), "name"),
@@ -2046,13 +2024,11 @@ k-NN নতুন product-এর সাথে নামে সবচেয়ে
 
 ### চূড়ান্ত মডেল: PriceModel
 
-[`Shasroi_Bazar/online_analysis.py`, lines 334-353](Shasroi_Bazar/online_analysis.py#L334-L353) (important lines: 345, 346, 350, 353)
+[`Shasroi_Bazar/online_analysis.py`, lines 303-320](Shasroi_Bazar/online_analysis.py#L303-L320) (important lines: 312, 313, 317, 320)
 
 ```python
 class PriceModel:
-    """The final model: the average of Ridge (all products, all inputs) and k-nearest
-    neighbours (similar names, per unit). Ridge rarely misses by a lot; the neighbours are
-    closer for products the shops sell in several sizes."""
+    """Final model: Ridge ar k-NN er gor."""
 
     def __init__(self, neighbours: int = 5):
         self.ridge = make_price_model()
@@ -2075,16 +2051,11 @@ PriceModel-এ Ridge শেখে পুরো log price, আর k-NN শেখ�
 
 ### Random forest: কেন পিছিয়ে পড়ল
 
-[`Shasroi_Bazar/online_analysis.py`, lines 298-315](Shasroi_Bazar/online_analysis.py#L298-L315) (important lines: 306, 308, 313)
+[`Shasroi_Bazar/online_analysis.py`, lines 277-289](Shasroi_Bazar/online_analysis.py#L277-L289) (important lines: 280, 282, 287)
 
 ```python
 def make_forest_model(components: int = 100, trees: int = 150) -> Pipeline:
-    """Random forest regression on the log price (a tree model, for comparison with Ridge).
-
-    Trees cannot use 100,000+ sparse word columns well, so the TF-IDF of the name words is
-    first squeezed into `components` numbers with truncated SVD. Store, category and unit are
-    one-hot, and the numbers are passed through as they are.
-    """
+    """Random forest regression; naam er TF-IDF ke SVD diye choto kori."""
     features = ColumnTransformer([
         ("words", make_pipeline(
             TfidfVectorizer(ngram_range=(1, 2), min_df=2, sublinear_tf=True),
@@ -2102,11 +2073,11 @@ def make_forest_model(components: int = 100, trees: int = 150) -> Pipeline:
 
 ### Baseline আর ন্যায্য test split
 
-[`Shasroi_Bazar/online_analysis.py`, lines 370-388](Shasroi_Bazar/online_analysis.py#L370-L388) (important lines: 373, 383, 384, 385)
+[`Shasroi_Bazar/online_analysis.py`, lines 337-355](Shasroi_Bazar/online_analysis.py#L337-L355) (important lines: 340, 350, 351, 352)
 
 ```python
 def baseline_predict(train: pd.DataFrame, test: pd.DataFrame) -> np.ndarray:
-    """Baseline: the median log price of the same store and category in the training rows."""
+    """Baseline: train data te same shop + category er median log dam."""
     log_price = np.log(train["price"])
     medians = log_price.groupby([train["store"], train["category"]]).median()
     overall = log_price.median()
@@ -2116,7 +2087,7 @@ def baseline_predict(train: pd.DataFrame, test: pd.DataFrame) -> np.ndarray:
 
 def evaluate_models(data: pd.DataFrame, forest_components: int = 100
                     ) -> tuple[pd.DataFrame, dict]:
-    """Hold out 20% of the products (by name) and compare six approaches on them."""
+    """20% product (naam diye) alada rekhe 6 ta approach compare kori."""
     usable = data[~data["is_outlier"]]
     target = np.log(usable["price"]).to_numpy()
     splitter = GroupShuffleSplit(n_splits=1, test_size=0.2, random_state=config.RANDOM_SEED)
@@ -2130,11 +2101,11 @@ Baseline একই store আর category-র median দামকেই অনু
 
 ### ভুল মাপার উপায়: price_errors()
 
-[`Shasroi_Bazar/online_analysis.py`, lines 356-367](Shasroi_Bazar/online_analysis.py#L356-L367) (important lines: 362, 365, 366)
+[`Shasroi_Bazar/online_analysis.py`, lines 323-334](Shasroi_Bazar/online_analysis.py#L323-L334) (important lines: 329, 332, 333)
 
 ```python
 def price_errors(actual: np.ndarray, predicted: np.ndarray) -> dict:
-    """Errors in taka and in percent, from log prices."""
+    """Log dam theke taka ar percent e bhul."""
     actual_tk, predicted_tk = np.exp(actual), np.exp(predicted)
     percent = np.abs(predicted_tk - actual_tk) / actual_tk * 100
     residual = actual - predicted
@@ -2170,12 +2141,11 @@ Baseline-এর R² মাত্র 0.11, সাধারণ ভুল 68%। �
 
 ### 5-fold GroupKFold cross-validation
 
-[`Shasroi_Bazar/online_analysis.py`, lines 423-440](Shasroi_Bazar/online_analysis.py#L423-L440) (important lines: 432, 433, 435)
+[`Shasroi_Bazar/online_analysis.py`, lines 390-406](Shasroi_Bazar/online_analysis.py#L390-L406) (important lines: 398, 399, 401)
 
 ```python
 def cross_validate(data: pd.DataFrame, folds: int = 5) -> tuple[pd.DataFrame, np.ndarray]:
-    """GroupKFold cross-validation of the final model. Also returns the out-of-fold
-    prediction for every row: each product's price as guessed by a model that never saw it."""
+    """Final model er GroupKFold CV; prottek row er out-of-fold guess o dey."""
     usable = data[~data["is_outlier"]]
     target = np.log(usable["price"]).to_numpy()
     features = model_table(usable)
@@ -2207,7 +2177,7 @@ cross_validate() GroupKFold দিয়ে 5 বার পরীক্ষা �
 
 ### run_all(): out-of-fold fair price থেকে CSV
 
-[`Shasroi_Bazar/online_analysis.py`, lines 899-903](Shasroi_Bazar/online_analysis.py#L899-L903) (important lines: 899, 900, 903)
+[`Shasroi_Bazar/online_analysis.py`, lines 834-838](Shasroi_Bazar/online_analysis.py#L834-L838) (important lines: 834, 835, 838)
 
 ```python
 results["cv"], out_of_fold = cross_validate(data)
@@ -2221,11 +2191,11 @@ cross_validate() প্রতিটা product এর দাম এমন মড
 
 ### price_check(): দাম বনাম fair price
 
-[`Shasroi_Bazar/online_analysis.py`, lines 459-468](Shasroi_Bazar/online_analysis.py#L459-L468) (important lines: 462, 463, 466, 467)
+[`Shasroi_Bazar/online_analysis.py`, lines 424-433](Shasroi_Bazar/online_analysis.py#L424-L433) (important lines: 427, 428, 431, 432)
 
 ```python
 def price_check(data: pd.DataFrame, out_of_fold: np.ndarray) -> pd.DataFrame:
-    """Fair price (from the model) and alert level for every product that is not an outlier."""
+    """Outlier chara prottek product er fair dam ar alert level."""
     usable = data[~data["is_outlier"]].copy()
     residual = np.log(usable["price"]).to_numpy() - out_of_fold
     spread = robust_spread(residual)
@@ -2240,18 +2210,17 @@ log দাম থেকে log fair price বিয়োগ করলে হয
 
 ### robust_spread() আর price_level()
 
-[`Shasroi_Bazar/online_analysis.py`, lines 443-456](Shasroi_Bazar/online_analysis.py#L443-L456) (important lines: 447, 452, 454)
+[`Shasroi_Bazar/online_analysis.py`, lines 409-421](Shasroi_Bazar/online_analysis.py#L409-L421) (important lines: 412, 417, 419)
 
 ```python
 def robust_spread(residual) -> float:
-    """1.4826 x the median absolute deviation: the standard deviation of a normal curve with
-    the same middle. The errors have long tails, so the plain standard deviation is too wide."""
+    """1.4826 x MAD: long tail thakleo thik spread dey."""
     residual = np.asarray(residual, dtype=float)
     return float(1.4826 * np.median(np.abs(residual - np.median(residual))))
 
 
 def price_level(z: float) -> str:
-    """The app's alert words for an online price: how far above the model's fair price."""
+    """Fair dam theke koto upore: Normal, Watch na Spike."""
     if z >= config.ONLINE_SPIKE_Z:
         return "Spike"
     if z >= config.ONLINE_WATCH_Z:
@@ -2283,7 +2252,7 @@ Q7: বড় pack কি সবসময় প্রতি kg-তে সস্
 
 ### Label আর input: pack_trap_table()
 
-[`Shasroi_Bazar/online_analysis.py`, lines 486-505](Shasroi_Bazar/online_analysis.py#L486-L505) (important lines: 488, 491, 496, 504)
+[`Shasroi_Bazar/online_analysis.py`, lines 440-459](Shasroi_Bazar/online_analysis.py#L440-L459) (important lines: 442, 445, 450, 458)
 
 ```python
 savings = pack_size_savings(data) if savings is None else savings
@@ -2312,7 +2281,7 @@ pack_trap_table() সেইসব product নেয়, যা একই shop 2 
 
 ### চারটা মডেল: make_trap_models()
 
-[`Shasroi_Bazar/online_analysis.py`, lines 514-531](Shasroi_Bazar/online_analysis.py#L514-L531) (important lines: 517, 523, 527, 529)
+[`Shasroi_Bazar/online_analysis.py`, lines 464-481](Shasroi_Bazar/online_analysis.py#L464-L481) (important lines: 467, 473, 477, 479)
 
 ```python
 def inputs(scale: bool) -> ColumnTransformer:
@@ -2339,7 +2308,7 @@ Baseline DummyClassifier সবসময় বলে no trap। Logistic regres
 
 ### ন্যায্য পরীক্ষা: StratifiedGroupKFold
 
-[`Shasroi_Bazar/online_analysis.py`, lines 558-573](Shasroi_Bazar/online_analysis.py#L558-L573) (important lines: 560, 561, 569, 573)
+[`Shasroi_Bazar/online_analysis.py`, lines 501-515](Shasroi_Bazar/online_analysis.py#L501-L515) (important lines: 503, 504, 512, 515)
 
 ```python
 inputs = table[TRAP_GROUPS + TRAP_NUMBERS]
@@ -2355,8 +2324,7 @@ for label, model in make_trap_models().items():
         model.fit(inputs.iloc[train_rows], target[train_rows])
         probability[test_rows] = model.predict_proba(inputs.iloc[test_rows])[:, 1]
         fold_auc.append(roc_auc_score(target[test_rows], probability[test_rows]))
-    # 0.5 is the default cut, not a tuned one: tuning it on these same answers would
-    # make the scores look better than they are.
+    # 0.5 default cut; ei answer e tune korle score beshi bhalo dekhabe
     predicted = (probability >= 0.5).astype(int)
 ```
 
@@ -2364,7 +2332,7 @@ evaluate_trap_models() StratifiedGroupKFold দিয়ে 5 ভাগ কর�
 
 ### Score: ROC-AUC, recall, precision
 
-[`Shasroi_Bazar/online_analysis.py`, lines 575-584](Shasroi_Bazar/online_analysis.py#L575-L584) (important lines: 577, 581, 582, 583)
+[`Shasroi_Bazar/online_analysis.py`, lines 517-526](Shasroi_Bazar/online_analysis.py#L517-L526) (important lines: 519, 523, 524, 525)
 
 ```python
 rows.append({
@@ -2400,7 +2368,7 @@ Baseline-এর ROC-AUC 0.50, মানে নিছক আন্দাজ। Ra
 
 ### ব্যাখ্যা: tree-র নিয়ম আর importance
 
-[`Shasroi_Bazar/online_analysis.py`, lines 586-601](Shasroi_Bazar/online_analysis.py#L586-L601) (important lines: 590, 596, 597, 598)
+[`Shasroi_Bazar/online_analysis.py`, lines 528-543](Shasroi_Bazar/online_analysis.py#L528-L543) (important lines: 532, 538, 539, 540)
 
 ```python
 
@@ -2435,7 +2403,7 @@ details = {
 
 ### TF-IDF, SVD আর KMeans
 
-[`Shasroi_Bazar/online_analysis.py`, lines 617-631](Shasroi_Bazar/online_analysis.py#L617-L631) (important lines: 617, 620, 621, 630)
+[`Shasroi_Bazar/online_analysis.py`, lines 552-566](Shasroi_Bazar/online_analysis.py#L552-L566) (important lines: 552, 555, 556, 565)
 
 ```python
 groceries = data[(data["store"] != online_data.PHARMACY_STORE) & ~data["is_outlier"]]
@@ -2459,7 +2427,7 @@ Arogga আর outlier বাদ দিয়ে 19,177টা grocery product ন
 
 ### keyword category র সাথে মিলিয়ে দেখা
 
-[`Shasroi_Bazar/online_analysis.py`, lines 651-659](Shasroi_Bazar/online_analysis.py#L651-L659) (important lines: 652, 656, 657)
+[`Shasroi_Bazar/online_analysis.py`, lines 586-594](Shasroi_Bazar/online_analysis.py#L586-L594) (important lines: 587, 591, 592)
 
 ```python
 clusters = pd.DataFrame(rows).sort_values("products", ascending=False).set_index("cluster")
@@ -2542,7 +2510,7 @@ make_data_folder() একটা temporary folder-এ 3টা পণ্য আর
 
 ### উদাহরণ: search আর check_price-এর টেস্ট
 
-[`Shasroi_Bazar/tests/test_online_analysis.py`, lines 180-191](Shasroi_Bazar/tests/test_online_analysis.py#L180-L191) (important lines: 184, 185, 189, 190)
+[`Shasroi_Bazar/tests/test_online_analysis.py`, lines 178-189](Shasroi_Bazar/tests/test_online_analysis.py#L178-L189) (important lines: 182, 183, 187, 188)
 
 ```python
 def test_search_and_check_price(self):
@@ -2597,7 +2565,7 @@ pandoc docx বানায়, font আর spacing নেয় report_template
 
 ### main(): চার ধাপ এক জায়গায়
 
-[`Submission/build_final_report.py`, lines 75-88](Submission/build_final_report.py#L75-L88) (important lines: 76, 81, 84, 88)
+[`Submission/build_final_report.py`, lines 66-79](Submission/build_final_report.py#L66-L79) (important lines: 67, 72, 75, 79)
 
 ```python
 def page_count(pdf: Path) -> int:
