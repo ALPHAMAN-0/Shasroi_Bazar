@@ -99,6 +99,69 @@ class TestAnalysis(unittest.TestCase):
         large_price = np.exp(model.predict(online_analysis.model_table(large)))[0]
         self.assertGreater(large_price, small_price)
 
+    def test_random_forest_model_fits_and_predicts(self):
+        table = online_analysis.model_table(self.data)
+        target = np.log(self.data["price"]).to_numpy()
+        model = online_analysis.make_forest_model(components=5, trees=20).fit(table, target)
+        predicted = model.predict(table)
+        self.assertEqual(len(predicted), len(table))
+        self.assertTrue(np.isfinite(predicted).all())
+        self.assertGreater(online_analysis.price_errors(target, predicted)["r2_log"], 0.5)
+
+
+def make_trap_savings(count: int = 120) -> pd.DataFrame:
+    """Pack pairs where a big jump in size and a dear small pack mean a cheaper big pack;
+    the rest are traps (the big pack costs more per unit)."""
+    rng = np.random.default_rng(3)
+    stores = list(online_data.STORE_FILES)
+    rows = []
+    for number in range(count):
+        trap = number % 4 == 0
+        ratio = 1.5 if trap else 5.0
+        small_unit = 100.0 * rng.uniform(0.9, 1.1)
+        # Store and category follow other cycles than the trap, so only the size ratio
+        # (and the prices) can tell a trap apart.
+        rows.append({
+            "store": stores[(number // 4) % 4], "product": f"item {number} big",
+            "category": ("Oil & ghee", "Dairy", "Pulses")[number % 3], "unit": "kg",
+            "small_size": 0.5, "large_size": 0.5 * ratio,
+            "small_unit_price": small_unit,
+            "large_unit_price": small_unit * (1.2 if trap else 0.85),
+            "size_ratio": ratio, "saving_percent": -20.0 if trap else 15.0,
+            "base_name": f"item {number}", "sizes": 2,
+            "small_promo": False, "large_promo": False,
+        })
+    return pd.DataFrame(rows)
+
+
+class TestPackTrapClassifier(unittest.TestCase):
+    def setUp(self):
+        self.data = make_products()
+        self.savings = make_trap_savings()
+        self.table = online_analysis.pack_trap_table(self.data, self.savings)
+
+    def test_trap_label_means_bigger_pack_dearer_per_unit(self):
+        dearer = self.savings["large_unit_price"] > self.savings["small_unit_price"]
+        self.assertEqual(list(self.table["is_trap"]), list(dearer.astype(int)))
+        self.assertEqual(self.table["is_trap"].sum(), 30)
+
+    def test_trap_table_has_every_model_input(self):
+        needed = online_analysis.TRAP_GROUPS + online_analysis.TRAP_NUMBERS
+        self.assertTrue(set(needed).issubset(self.table.columns))
+        self.assertFalse(self.table[needed].isna().any().any())
+
+    def test_models_beat_the_baseline_on_a_clear_pattern(self):
+        scores, details = online_analysis.evaluate_trap_models(self.table, folds=3)
+        self.assertEqual(len(scores), 4)
+        self.assertAlmostEqual(scores.loc[online_analysis.TRAP_BASELINE, "roc_auc"], 0.5)
+        self.assertNotEqual(details["best"], online_analysis.TRAP_BASELINE)
+        self.assertEqual(details["importance"].index[0], "log2_size_ratio")
+        self.assertGreater(scores.loc["Logistic regression", "roc_auc"], 0.9)
+        self.assertIn(details["best"], scores.index)
+        self.assertEqual(details["confusion"].sum(), len(self.table))
+        self.assertIn("log2_size_ratio", details["tree_rules"])
+        self.assertAlmostEqual(details["importance"].sum(), 1.0)
+
 
 class TestOnlinePrices(unittest.TestCase):
     def setUp(self):

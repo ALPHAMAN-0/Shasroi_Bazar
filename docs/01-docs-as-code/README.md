@@ -42,6 +42,7 @@ the same pull request as the code.
 | New library (for example pandas or Matplotlib for the final term) | New ADR. arc42 §2 and §4. C4 Level 2 or 3. |
 | New data source (a new dataset, an API) | C4 Level 1. arc42 §3. A new ADR if it changes how data is collected. |
 | New module in `Shasroi_Bazar/` | C4 Level 3. arc42 §5. |
+| New analysis script, chart or notebook step (final term) | C4 Level 2 and 3. arc42 §5 and §6. RTM row. Re-check the numbers quoted in the RTM and arc42 §8 against the new output. |
 | New class, field or data file format | C4 Level 4. arc42 §8 Persistence. |
 | New or changed constant in `config.py` | arc42 §7 Configuration table. |
 | How the app is installed or run changes | arc42 §7. C4 deployment diagram. |
@@ -62,7 +63,7 @@ the same pull request as the code.
 
 - Write one when a decision is hard to reverse, affects structure or quality, or someone will
   later ask "why did we do it this way?".
-- File name: `NNNN-short-title-in-kebab-case.md`, next free number (the next one is `0008`),
+- File name: `NNNN-short-title-in-kebab-case.md`, next free number (the next one is `0014`),
   never reused.
 - Use the MADR template. Keep it readable in about two minutes.
 - Status flow: `proposed` → `accepted` (or `rejected`) → later `deprecated` or
@@ -73,7 +74,7 @@ the same pull request as the code.
 
 ## Updating the RTM
 
-- New requirement → new row with the next free number (next: `FR-21`, `NFR-09`).
+- New requirement → new row with the next free number (next: `FR-33`, `NFR-15`).
 - Fill Design (arc42 / ADR link), Implementation (source paths) and Verification (test paths,
   or the plain words None (no automated test), without backticks).
 - Status: `Implemented`, `Partial`, `Not implemented`, `Unverified` or `Removed`.

@@ -1,16 +1,28 @@
 # Shasroi Bazar
 
-**A desktop app that helps a family in the Dhaka area track food prices, spot price spikes and plan a weekly shopping basket.**
+**A desktop app that helps a family in the Dhaka area track food prices, spot price spikes and plan a weekly shopping basket. In the final term it was extended with a Data Science workflow on 42,191 prices from four online shops.**
 
 ![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB?logo=python&logoColor=white)
 ![Tkinter](https://img.shields.io/badge/GUI-Tkinter-1f6f5c)
 ![NumPy](https://img.shields.io/badge/NumPy-1.24%2B-013243?logo=numpy&logoColor=white)
-![Tests](https://img.shields.io/badge/tests-54%20passing-brightgreen)
-![Data](https://img.shields.io/badge/data-WFP%20%2F%20HDX-0a7cba)
+![pandas](https://img.shields.io/badge/pandas-2.1%2B-150458?logo=pandas&logoColor=white)
+![scikit-learn](https://img.shields.io/badge/scikit--learn-1.3%2B-F7931E?logo=scikitlearn&logoColor=white)
+![Tests](https://img.shields.io/badge/tests-84-brightgreen)
+![Data](https://img.shields.io/badge/data-WFP%20%2F%20HDX%20%2B%204%20online%20shops-0a7cba)
 
-You write down what you paid at the bazar. The app tells you whether the price is **Normal**, worth a **Watch**, or a **Spike**, which market is cheapest, and whether your weekly shopping fits your budget.
+You write down what you paid at the bazar. The app tells you whether the price is **Normal**, worth a **Watch**, or a **Spike**, which market is cheapest, and whether your weekly shopping fits your budget. The **Online Shops** tab (final term) lets you search 40,848 online products and check any online price against a fair price learned from the data.
 
-Made for  the **CSC 4162 Programming in Python** mid-term project.
+Made for the **CSC 4162 Programming in Python** mid-term project and extended for the final-term project (see [Final-term extension (Data Science)](#final-term-extension-data-science)).
+
+| Final-term submission | File |
+|---|---|
+| Report (5 A4 pages, limit 7) | [`Submission/Shasroi_Bazar_Final_Term_Report.pdf`](Submission/Shasroi_Bazar_Final_Term_Report.pdf) |
+| Presentation (15 slides with speaker notes) | [`Submission/Shasroi_Bazar_Final_Term_Presentation.pptx`](Submission/Shasroi_Bazar_Final_Term_Presentation.pptx) |
+| Notebook (the whole workflow, already run) | [`Shasroi_Bazar/final_term_analysis.ipynb`](Shasroi_Bazar/final_term_analysis.ipynb) |
+| Source code | [`Shasroi_Bazar/`](Shasroi_Bazar/) (`online_data.py`, `online_analysis.py`, `online_manager.py` and the mid-term app) |
+| Datasets, raw and processed, with sources | [`Shasroi_Bazar/data/`](Shasroi_Bazar/data/README.md) |
+| Plain-language summary of all the work | [`finalSummirise.md`](finalSummirise.md) |
+| Course brief, explained and checked off | [`Final.md`](Final.md) |
 
 ---
 
@@ -18,6 +30,11 @@ Made for  the **CSC 4162 Programming in Python** mid-term project.
 
 - [Screenshots](#screenshots)
 - [Features](#features)
+- [Final-term extension (Data Science)](#final-term-extension-data-science)
+  - [The eight workflow steps](#the-eight-workflow-steps)
+  - [The models](#the-models)
+  - [Main findings](#main-findings)
+  - [How to reproduce](#how-to-reproduce)
 - [How it works](#how-it-works)
   - [Architecture](#architecture)
   - [Class design](#class-design)
@@ -48,7 +65,7 @@ Made for  the **CSC 4162 Programming in Python** mid-term project.
 
 ## Features
 
-The app has four tabs:
+The app has five tabs (the first four from the mid-term, the fifth from the final term):
 
 | Tab | What you can do |
 |-----|-----------------|
@@ -56,6 +73,7 @@ The app has four tabs:
 | **Records** | See all prices, search by product, market, date or ID, filter by product, and edit or delete your own prices. |
 | **Statistics** | See count, mean, median, min, max and standard deviation for each product, the cheapest market and every Watch or Spike price. Set a reference price and save a `.txt` report. |
 | **My Basket** | Make a shopping list and see what it costs at each market, the cheapest "split" plan and your budget status. |
+| **Online Shops** *(final term)* | Search 40,848 online products (cheapest per kg / litre / piece first), see the ten staples next to the WFP market prices, and check any online price against the model's fair price (**Normal**, **Watch** or **Spike**). |
 
 Four **summary cards** at the top always show how many prices you have, how many are Spike, what your basket costs and how much of your budget it uses.
 
@@ -71,6 +89,87 @@ Everything is saved to files, so nothing is lost when you close the app.
 
 ---
 
+## Final-term extension (Data Science)
+
+The final-term project builds on this app. It adds a Data Science workflow on a much bigger
+dataset, **42,191 product prices from four online shops in Bangladesh** (Chaldal, Shwapno,
+Prince Bazar and Arogga, collected 10-12 November 2026), and links the results back into the app
+through the new **Online Shops** tab. It reuses the app's ten products, its WFP prices, its alert
+words (Normal / Watch / Spike) and its price limit.
+
+**The problem.** Each online shop lists thousands of products, sizes and offers, so it is hard to
+tell whether a price is fair, which shop is cheaper for the same product, or whether a bigger pack
+really saves money. The mid-term app answered "is this price normal?" only for ten staples in four
+WFP markets.
+
+**Analytical questions:** Q1 what the shops sell and how prices are spread · Q2 are the staples
+dearer online than in the WFP markets · Q3 which shop is cheaper for the same product · Q4 does a
+bigger pack cost less per unit · Q5 can a fair price be predicted and used to flag overpriced
+products · Q6 do product names form natural groups · Q7 can we predict when the bigger pack is a
+"trap" (dearer per unit than the small one).
+
+### The eight workflow steps
+
+Each step of the course brief, and where it is done:
+
+| Step | Where | What was done |
+|------|-------|---------------|
+| 1. Problem definition | notebook §1 | problem, 5 objectives, 7 questions (Q1-Q7), link to the mid-term |
+| 2. Data collection | notebook §2, [`data/README.md`](Shasroi_Bazar/data/README.md) | 4 raw CSV files from [BD_Products_CSV](https://github.com/ALPHAMAN-0/BD_Products_CSV) (commit `0c1cbcd`) plus the mid-term WFP data from HDX |
+| 3. Data understanding | notebook §3 | columns, data types, blanks, distinct values, price statistics per shop |
+| 4. Exploratory analysis | notebook §4 and §6 | skew, outliers, duplicates, unit spellings, shops, categories, staples vs markets, same product in two shops, pack sizes, correlations |
+| 5. Cleaning and preparation | `online_data.py`, notebook §5 | missing and non-numeric checks, 1,342 duplicates and one Tk 800,000 typo dropped, units made the same, price per kg / litre / piece, 16 categories, staples matched, outliers flagged; result `data/online/products_clean.csv` (40,848 rows) |
+| 6. Visualization | `online_analysis.py`, [`figures/`](Shasroi_Bazar/figures/) | 10 charts with Matplotlib and Seaborn |
+| 7. Modeling | `online_analysis.py`, notebook §7 | 8 models (below), each compared with a simple baseline |
+| 8. Interpretation | notebook §8, report §7-§8 | answers to Q1-Q7, what they mean for shoppers, limitations |
+
+### The models
+
+| # | Model | Kind | Task | Result (tested on products the model never saw) |
+|---|-------|------|------|--------|
+| 1 | Ridge regression | supervised, regression | fair price (Q5) | R² 0.64 |
+| 2 | k-nearest neighbours (k = 5) | supervised, regression | fair price (Q5) | R² 0.59 |
+| 3 | Random forest regressor | supervised, regression | fair price (Q5) | R² 0.49 (worse, not used) |
+| 4 | **Average of Ridge + k-NN** | supervised, ensemble | fair price (Q5) | **R² 0.66**, 5-fold `GroupKFold` 0.661 ± 0.006; used by the app's price check |
+| 5 | Logistic regression | supervised, classification | bigger-pack trap (Q7) | ROC-AUC 0.66 |
+| 6 | Decision tree (depth 4) | supervised, classification | bigger-pack trap (Q7) | ROC-AUC 0.63, readable rules |
+| 7 | **Random forest classifier** | supervised, classification | bigger-pack trap (Q7) | **ROC-AUC 0.72** (5-fold `StratifiedGroupKFold`) |
+| 8 | k-means (k = 16) | unsupervised, clustering | product groups (Q6) | silhouette 0.10, ARI 0.01: a check on the category rules |
+
+The baselines score R² 0.11 (store + category median) and ROC-AUC 0.50 ("always no trap").
+
+### Main findings
+
+- 48% of the products sold by two or more shops cost the same everywhere (fixed MRP). Where the
+  prices differ, Chaldal is the cheapest 57% of the time, and it has the lowest median price for
+  7 of the 10 staples.
+- Online rice, dal and eggs cost much more than the WFP market price (mostly branded or premium
+  packs); onion and garlic cost less.
+- A bigger pack is a median 10% cheaper per unit, but in 14% of cases it costs more per unit. A
+  classifier spots these traps better than guessing (ROC-AUC 0.72), but not reliably, so the
+  price per unit should always be checked.
+- A fair price can be predicted from the name, size, shop and category well enough (R² 0.66) to
+  flag clearly overpriced products with the app's own Normal / Watch / Spike words.
+
+Limitations (one snapshot of the online prices, branded online staples vs loose market items,
+only part of Arogga's catalogue) are in notebook §8 and report §8.
+
+### How to reproduce
+
+```bash
+cd Shasroi_Bazar
+pip install -r requirements.txt
+python online_data.py        # raw files -> data/online/products_clean.csv (a few seconds)
+python online_analysis.py    # tables, figures/, all 8 models and the price check (about one minute)
+python main.py               # the app, with the new Online Shops tab
+```
+
+Or open `final_term_analysis.ipynb` and run all cells (about one minute). Every random step uses
+the fixed seed `config.RANDOM_SEED = 42`, so the results are the same each time. To rebuild the
+report: `cd Submission && python build_final_report.py` (needs pandoc and LibreOffice).
+
+---
+
 ## How it works
 
 ### Architecture
@@ -80,9 +179,13 @@ The app is split into layers. The window never reads files or does calculations 
 ```mermaid
 flowchart TD
     User(["👤 User"]) --> Main["main.py<br/>starts the app"]
-    Main --> GUI["gui.py<br/>BazarApp window: 4 tabs, cards, edit dialog"]
+    Main --> GUI["gui.py<br/>BazarApp window: 5 tabs, cards, edit dialog"]
     Theme["theme.py<br/>colours, fonts, styles"] -.-> GUI
     GUI --> Manager["manager.py<br/>BazarManager"]
+    GUI --> Online["online_manager.py<br/>OnlinePrices (Online Shops tab)"]
+    Online --> OnlineData["online_data.py<br/>load and clean the shop files"]
+    Online --> OnlineAnalysis["online_analysis.py<br/>fair-price model"]
+    OnlineData --> OnlineFiles[("data/online/<br/>raw/*.csv<br/>products_clean.csv")]
 
     Manager --> Validators["validators.py<br/>input checks and error classes"]
     Manager --> Analytics["analytics.py<br/>NumPy calculations"]
@@ -100,7 +203,7 @@ flowchart TD
 | Module | Job |
 |--------|-----|
 | `main.py` | Starts the app and makes text sharp on Windows screens with display scaling |
-| `gui.py` | The Tkinter window: header, summary cards, 4 tabs and the edit dialog |
+| `gui.py` | The Tkinter window: header, summary cards, 5 tabs and the edit dialog |
 | `theme.py` | Colours, fonts, button and table styles |
 | `manager.py` | `BazarManager`: connects the window, the files and the calculations |
 | `models.py` | The classes `Product`, `PerishableProduct` and `PriceRecord` |
@@ -109,6 +212,10 @@ flowchart TD
 | `file_handler.py` | Reads and writes JSON, CSV and TXT files |
 | `config.py` | Fixed values: file names, markets, alert limits, input limits |
 | `prepare_dataset.py` | Builds `data/dataset_prices.csv` from the raw WFP file |
+| `online_data.py` | *(final term)* Loads the four online shop files, cleans them and writes `data/online/products_clean.csv` |
+| `online_analysis.py` | *(final term)* Tables, the 10 charts, the 8 models and the price check |
+| `online_manager.py` | *(final term)* `OnlinePrices`: search, staples vs markets and the price check for the Online Shops tab |
+| `final_term_analysis.ipynb` | *(final term)* The whole Data Science workflow in eight steps, already run |
 
 ### Class design
 
@@ -347,6 +454,12 @@ erDiagram
 | `data/my_prices.csv` | CSV | Prices you add in the app (IDs `M0001`…) |
 | `data/basket.json` | JSON | Your basket items and weekly budget |
 | `reports/*.txt` | TXT | Price reports saved from the Statistics tab |
+| `data/online/raw/*.csv` | CSV | *(final term)* 42,191 raw online prices from 4 shops (read only) |
+| `data/online/products_clean.csv` | CSV | *(final term)* 40,848 cleaned online prices with pack size, price per unit and category |
+| `data/online/staples_online_vs_market.csv` | CSV | *(final term)* The ten staples: online prices vs the WFP market price |
+| `data/online/price_check.csv` | CSV | *(final term)* Fair price and Normal / Watch / Spike level for every online product |
+
+Every dataset, its source, licence and columns are described in [`Shasroi_Bazar/data/README.md`](Shasroi_Bazar/data/README.md).
 
 ---
 
@@ -355,11 +468,20 @@ erDiagram
 ```text
 Shasroi_Bazar/                       (repository root)
 ├── README.md
+├── Final.md                         final-term brief, explained, with a checklist
+├── finalSummirise.md                plain-language summary of the final-term work
 ├── Python_Midterm_Project_Requirements_Fall_26_27.pdf
+├── docs/                            architecture docs (arc42, C4, ADRs, requirements matrix)
 ├── Submission/
-│   ├── Shasroi_Bazar_Project_Report.pdf
-│   ├── Shasroi_Bazar_Project_Report.docx
-│   └── Shasroi_Bazar_Presentation.pptx
+│   ├── Shasroi_Bazar_Project_Report.pdf          mid-term
+│   ├── Shasroi_Bazar_Project_Report.docx         mid-term
+│   ├── Shasroi_Bazar_Presentation.pptx           mid-term
+│   ├── Shasroi_Bazar_Final_Term_Report.pdf       final term (5 pages)
+│   ├── Shasroi_Bazar_Final_Term_Report.docx      final term
+│   ├── Shasroi_Bazar_Final_Term_Report.md        final term, source of the report
+│   ├── Shasroi_Bazar_Final_Term_Presentation.pptx final term (15 slides)
+│   ├── build_final_report.py                     .md -> .docx and .pdf
+│   └── report_template.docx                      report styles
 └── Shasroi_Bazar/                   (the app)
     ├── main.py
     ├── gui.py
@@ -371,12 +493,23 @@ Shasroi_Bazar/                       (repository root)
     ├── file_handler.py
     ├── config.py
     ├── prepare_dataset.py
+    ├── online_data.py               final term: load and clean the online prices
+    ├── online_analysis.py           final term: tables, charts, 8 models
+    ├── online_manager.py            final term: the Online Shops tab's data
+    ├── final_term_analysis.ipynb    final term: the whole workflow, already run
     ├── requirements.txt
     ├── data/
+    │   ├── README.md                sources, licences and columns of every dataset
     │   ├── products.json
     │   ├── dataset_prices.csv
     │   ├── my_prices.csv
-    │   └── basket.json
+    │   ├── basket.json
+    │   └── online/
+    │       ├── raw/                 chaldal.csv, shwapno.csv, prince_bazar.csv, arogga.csv
+    │       ├── products_clean.csv
+    │       ├── staples_online_vs_market.csv
+    │       └── price_check.csv
+    ├── figures/                     fig01 ... fig10 (PNG charts)
     ├── docs/
     │   ├── REPORT.md
     │   └── screenshots/
@@ -386,7 +519,9 @@ Shasroi_Bazar/                       (repository root)
         ├── test_validators.py
         ├── test_analytics.py
         ├── test_manager.py
-        └── test_gui.py
+        ├── test_gui.py
+        ├── test_online_data.py
+        └── test_online_analysis.py
 ```
 
 ---
@@ -417,7 +552,7 @@ python main.py
 
 ## Tests
 
-54 unit tests cover the models, validators, calculations, manager and window.
+84 unit tests cover the models, validators, calculations, manager, window, and the final-term online data and analysis.
 
 ```bash
 cd Shasroi_Bazar
@@ -431,6 +566,8 @@ python -m unittest -v
 | `test_analytics.py` | 15 | Alert levels, statistics, recent prices, cheapest market, basket plan, budget |
 | `test_manager.py` | 19 | Loading files, add, edit, delete, duplicates, search, alerts, basket, report |
 | `test_gui.py` | 5 | Records table, saving a price, error messages, summary cards, budget status |
+| `test_online_data.py` | 17 | *(final term)* Cleaning: pack sizes and units, Chaldal picture names, categories, staples, the matching key, the cleaning log, price typos |
+| `test_online_analysis.py` | 13 | *(final term)* Staples vs markets, shop comparison, pack savings, alert levels, the price models, the trap classifier, the Online Shops search and price check |
 
 The tests use a temporary copy of the data, so your real files are never changed. The window tests are skipped on a computer without a screen.
 
@@ -455,6 +592,12 @@ The tests use a temporary copy of the data, so your real files are never changed
 | Library | Type | Used for |
 |---------|------|----------|
 | `numpy` | External | Mean, median, min, max, standard deviation, z-score and basket totals |
+| `pandas` | External | *(final term)* Loading, cleaning and analysing the online prices |
+| `matplotlib` | External | *(final term)* The 10 charts in `figures/` |
+| `seaborn` | External | *(final term)* Statistical charts (distributions, box plots, correlation heatmap) |
+| `scikit-learn` | External | *(final term)* TF-IDF, Ridge, k-NN, random forests, logistic regression, decision tree, k-means and model evaluation |
+| `jupyter` | External | *(final term)* Running `final_term_analysis.ipynb` |
+| `re`, `unicodedata` | Standard | *(final term)* Reading pack sizes and tidying product names |
 | `tkinter` | Standard | The desktop window, tabs, tables and dialogs |
 | `json` | Standard | `products.json` and `basket.json` |
 | `csv` | Standard | Price files |
@@ -473,3 +616,5 @@ The tests use a temporary copy of the data, so your real files are never changed
 
 Price data: **World Food Programme (WFP) - Bangladesh Food Prices**, from the Humanitarian Data Exchange (HDX), licence **CC BY-IGO**.
 <https://data.humdata.org/dataset/wfp-food-prices-for-bangladesh>
+
+Final-term online prices: [BD_Products_CSV](https://github.com/ALPHAMAN-0/BD_Products_CSV), commit `0c1cbcd` (21 Nov 2026), collected from Chaldal, Shwapno, Prince Bazar and Arogga on 10-12 November 2026. The shops' terms limit copying, so the data is used only for this course project. See [`Shasroi_Bazar/data/README.md`](Shasroi_Bazar/data/README.md).

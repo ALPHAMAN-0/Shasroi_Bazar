@@ -1,7 +1,8 @@
 # 6. Runtime View
 
-The four flows that matter most, step by step, using the component names from
-[C4 Level 3](../03-c4-model/03-component.md).
+The flows that matter most, step by step, using the component names from
+[C4 Level 3](../03-c4-model/03-component.md). The first four flows are the mid-term app; the
+last two (clean the online data, check an online price) are the final-term extension.
 
 ## Start the app and load the data
 
@@ -189,4 +190,89 @@ Notable points:
 * Budget status: up to 90 % is Within budget, up to 100 % is Close to budget, above is Over
   budget; a budget of 0 means No budget (`Shasroi_Bazar/config.py`).
 
-**Evidence:** `Shasroi_Bazar/main.py`, `Shasroi_Bazar/gui.py`, `Shasroi_Bazar/manager.py`, `Shasroi_Bazar/validators.py`, `Shasroi_Bazar/analytics.py`, `Shasroi_Bazar/file_handler.py`
+## Clean the online shop data (final term)
+
+The Maintainer runs `python online_data.py` once after the raw files change. The script reads the
+four shop files, cleans them, writes one table, and prints the log of every step.
+
+```mermaid
+sequenceDiagram
+    actor N as Maintainer
+    participant S as Online Data Script
+    participant R as Raw shop files
+    participant C as clean()
+    participant T as products_clean.csv
+
+    N->>S: python online_data.py
+    S->>R: read_csv for chaldal, shwapno, prince_bazar, arogga (UTF-8 with BOM, text only)
+    alt a file is missing
+        S-->>N: "Could not find <file>. See README.md ..." and exit code 1
+    else all four files found
+        S->>C: clean(raw rows, with a store column)
+        C->>C: tidy text, drop blank names and prices
+        C->>C: check prices are numbers above 0
+        C->>C: read pack size and unit (name or picture file name)
+        C->>C: drop exact duplicates (store, name, size, price)
+        C->>C: drop grocery prices above MAX_PRICE (typing errors)
+        C->>C: add category, staple, promotion and Bangla flags
+        C->>C: flag outliers (robust z-score per category, and staple unit prices)
+        C-->>S: clean table and the log of every step
+        S->>T: to_csv (UTF-8, no index)
+        S-->>N: one line per step, then "Saved to .../products_clean.csv"
+    end
+```
+
+Notable points:
+
+* The raw files are only read. Only `products_clean.csv` is written (`Shasroi_Bazar/online_data.py`,
+  [ADR-0009](../04-adr/0009-keep-raw-online-files-unchanged-and-write-one-clean-csv.md)).
+* An Arogga price above Tk 100,000 is kept, because expensive medicine is real; a grocery price
+  above it is dropped as a typing error (`MAX_PRICE`, [ADR-0010](../04-adr/0010-flag-price-outliers-instead-of-dropping-them.md)).
+* Flagged outliers stay in the file with `is_outlier = True`. The model and the cross-validation leave them out.
+
+## Check an online price (final term)
+
+On the Online Shops tab the Shopper types a product name, chooses a store and types a price. The
+first check trains the fair-price model; later checks reuse it.
+
+```mermaid
+sequenceDiagram
+    actor S as Shopper
+    participant T as Online Shops Tab
+    participant P as Online Prices
+    participant V as Validators
+    participant A as Online Analysis Module
+
+    S->>T: type name, choose store, type price, click Check
+    T->>P: check_price(name, store, price_text)
+    P->>P: tidy_text on the name, reject names shorter than 3 letters
+    P->>P: reject a store that is not one of the four
+    P->>V: validate_price(price_text)
+    alt bad input
+        V-->>P: raise BazarError
+        P-->>T: BazarError
+        T-->>S: the message, no level shown
+    else valid input
+        opt model not trained yet (first check only)
+            P->>A: PriceModel().fit(model_table(non-outlier rows), log price)
+            A-->>P: fitted model, and the spread from the residuals if none is stored
+        end
+        P->>P: parse_size(name), find_category, is_promo, base unit
+        P->>A: model.predict(one-row table) gives fair price
+        P->>P: z = (log price - log fair price) / spread
+        P->>A: price_level(z), Spike when z is at least 2.0, Watch when at least 1.0, else Normal
+        P-->>T: dict with fair price, percent, z and level
+        T-->>S: coloured badge (Normal, Watch or Spike) and the details
+    end
+```
+
+Notable points:
+
+* The fair price is the average of Ridge and k-nearest neighbours on log price
+  ([ADR-0011](../04-adr/0011-fair-price-is-the-average-of-ridge-and-nearest-neighbours.md)).
+* The word levels use the same names as the mid-term app, but the rule is a robust z-score
+  ([ADR-0012](../04-adr/0012-reuse-normal-watch-spike-with-a-robust-z-score-for-online-prices.md)).
+* The model is not saved to disk. Each app start trains it again, on the first check, so the
+  first check takes a few seconds (`Shasroi_Bazar/online_manager.py`, `train_model`).
+
+**Evidence:** `Shasroi_Bazar/main.py`, `Shasroi_Bazar/gui.py`, `Shasroi_Bazar/manager.py`, `Shasroi_Bazar/validators.py`, `Shasroi_Bazar/analytics.py`, `Shasroi_Bazar/file_handler.py`, `Shasroi_Bazar/online_data.py`, `Shasroi_Bazar/online_analysis.py`, `Shasroi_Bazar/online_manager.py`

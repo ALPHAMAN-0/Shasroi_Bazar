@@ -29,6 +29,11 @@ Everything is loaded once by `BazarManager.load_all()` and kept in memory. After
 the manager rewrites the whole changed file. Files are opened with `with open(...)` and UTF-8.
 There are no transactions: each change touches one file.
 
+The final-term data lives in `data/online/` and is handled by the online modules. The four raw
+files are read only. `online_data.py` writes `products_clean.csv`; `online_analysis.py` writes
+`price_check.csv`, the staples file and the charts in `figures/`. The app reads the three CSV
+files at start-up and never writes to them (`Shasroi_Bazar/online_manager.py`).
+
 Source: `Shasroi_Bazar/file_handler.py`, `Shasroi_Bazar/manager.py`.
 
 ## Input validation
@@ -92,7 +97,8 @@ Source: `Shasroi_Bazar/config.py`.
 ## User interface and state
 
 * **State:** the window holds no data of its own. After every change it calls `refresh_all()`,
-  which redraws the summary cards and all four tabs from the manager.
+  which redraws the summary cards and the four mid-term tabs from the manager. The Online Shops
+tab is not part of this refresh: its Search, Show all and Check buttons update only that tab.
 * **Product names:** dropdowns show labels like `Onion (imported) [ONION]`; the window maps a
   label back to its ID with `manager.product_labels()`.
 * **Colours:** table rows are coloured by level (red Spike, orange Watch) and zebra-striped;
@@ -105,13 +111,65 @@ Source: `Shasroi_Bazar/gui.py`, `Shasroi_Bazar/theme.py`, `Shasroi_Bazar/main.py
 
 ## Testing approach
 
-54 `unittest` tests in `tests/`: models (6), validators (9), analytics (15), manager (19) and
-window (5). `tests/helpers.py` writes 3 products and 7 prices into a temporary folder, so the
-real `data/` files are never touched. The window tests replace `messagebox` with a mock and
-are skipped when no display is available. There is no CI and no coverage measurement; the
-"54 passing" badge in the README is static.
+84 `unittest` tests in `tests/`.
+
+* Mid-term code (54): models (6), validators (9), analytics (15), manager (19) and window (5).
+  `tests/helpers.py` writes 3 products and 7 prices into a temporary folder, so the real
+  `data/` files are never touched. The window tests replace `messagebox` with a mock and are
+  skipped when no display is available.
+* Final term (30): online data (17: pack sizes 9, categories and staples 5, cleaning 3) and
+  online analysis (13: analysis 7, the trap classifier 3, `OnlinePrices` 3).
+
+There is no CI and no coverage measurement. The badge in the root `README.md` still reads
+"tests-54 passing"; it is a static image and was not updated for the 30 final-term tests.
 
 Source: `Shasroi_Bazar/tests/`.
+
+## Online data cleaning and flags (final term)
+
+The rules are recorded in [ADR-0009](../04-adr/0009-keep-raw-online-files-unchanged-and-write-one-clean-csv.md)
+and [ADR-0010](../04-adr/0010-flag-price-outliers-instead-of-dropping-them.md). In short:
+
+* The raw files are read as text, so no number changes on the way in. Text is tidied (spaces and
+  symbols), so the same product written two ways compares equal.
+* Units are made the same: g, kg, ml, L and pieces, with spelling variants such as `gm`, `Ltr` and
+  `liter` mapped. A size of 50 L or more, or 100 kg or more, is read as ml or g (`fix_unit`).
+* Exact duplicates (same store, name, size and price) are dropped. The same name and size with a
+  different price (two branches, two strengths) is kept and counted in `name_repeats`.
+* Every step is logged: `clean()` returns the log and `online_data.py` prints it.
+* Outliers are flagged with `is_outlier`, not dropped. The model, the cross-validation and the trap
+  table use only the rows that are not flagged.
+
+Source: `Shasroi_Bazar/online_data.py`, `Shasroi_Bazar/config.py`.
+
+## Input checks for online prices (final term)
+
+`OnlinePrices.check_price` tidies the name and refuses a name shorter than 3 letters, a store that is
+not one of the four, and a price that `validate_price` refuses (not a number, not above 0, above
+`MAX_PRICE`). These are `BazarError` messages, and the Online Shops tab shows them. Missing online
+files are listed in `OnlinePrices.problems` and do not stop the app (test
+`test_missing_data_is_reported_not_crashed`).
+
+Source: `Shasroi_Bazar/online_manager.py`, `Shasroi_Bazar/validators.py`, `Shasroi_Bazar/gui.py`.
+
+## Reproducibility and leak-free evaluation (final term)
+
+* **Fixed seed.** `config.RANDOM_SEED = 42` is passed to every random step: the grouped split
+  (`GroupShuffleSplit`), the stratified folds (`StratifiedGroupKFold(shuffle=True, ...)`), the random
+  forests, the decision tree, the k-means runs and the sample used for the silhouette score.
+  `GroupKFold` has no randomness.
+* **Grouped splits.** Rows with the same product name (the name words before the `|` in
+  `product_key`) always fall on the same side of a split. Without this, the same product in another
+  size or another shop would be in both training and testing, and the score would be too high.
+  Used by `evaluate_models`, `cross_validate` and `evaluate_trap_models`.
+* **Outliers left out of training** (see the section above).
+* **One set of functions.** The two scripts, the app and the notebook import the same modules, so
+  the numbers in the notebook come from the same code as `python online_analysis.py`.
+* **Not checked by a test.** No test runs the pipeline twice and compares the results, and the
+  charts and `run_all()` have no automated test (inferred from the test files).
+
+Source: `Shasroi_Bazar/config.py`, `Shasroi_Bazar/online_analysis.py`, `Shasroi_Bazar/online_manager.py`,
+`Shasroi_Bazar/tests/test_online_analysis.py`.
 
 ## Privacy
 
@@ -127,6 +185,10 @@ WFP prices are credited in every report ("Price data: World Food Programme (WFP)
 licence CC BY-IGO.") and in the README. Reference prices are typed in by the Shopper and are
 not checked against any official source.
 
-Source: `Shasroi_Bazar/manager.py`, `README.md`.
+The final-term online prices come from the BD_Products_CSV repository, one CSV per shop (Chaldal,
+Shwapno, Prince Bazar, Arogga), collected 10-12 November 2026. The shops' terms limit copying, and the
+data is used only for this course project (`Shasroi_Bazar/README.md`).
+
+Source: `Shasroi_Bazar/manager.py`, `README.md`, `Shasroi_Bazar/README.md`.
 
 **Evidence:** `Shasroi_Bazar/models.py`, `Shasroi_Bazar/file_handler.py`, `Shasroi_Bazar/manager.py`, `Shasroi_Bazar/validators.py`, `Shasroi_Bazar/analytics.py`, `Shasroi_Bazar/gui.py`, `Shasroi_Bazar/theme.py`, `Shasroi_Bazar/config.py`, `Shasroi_Bazar/tests/`

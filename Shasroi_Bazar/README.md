@@ -96,7 +96,7 @@ BazarWatch_Easy/
 ├── config.py            fixed values: file names, markets, limits
 ├── prepare_dataset.py   makes data/dataset_prices.csv from the raw WFP file
 ├── online_data.py       final term: loads and cleans the four online shop files
-├── online_analysis.py   final term: tables, charts, price model, clustering
+├── online_analysis.py   final term: tables, charts, 8 models (price, pack trap, clustering)
 ├── online_manager.py    final term: the online prices inside the app
 ├── final_term_analysis.ipynb   the whole Data Science workflow, with outputs
 ├── figures/             the charts made by online_analysis.py
@@ -190,13 +190,14 @@ table and chart, is in **`final_term_analysis.ipynb`**.
 | Raw copy | `data/online/raw/` (the CSV files only; the 1.9 GB of pictures are not needed) |
 | Processed | `data/online/products_clean.csv` |
 | Terms | The shops' terms limit copying; the data is used only for this course project. |
+| Details | Every dataset, its source, licence and columns: [`data/README.md`](data/README.md) |
 
 ### How to reproduce
 
 ```bash
 pip install -r requirements.txt
 python online_data.py        # raw files -> data/online/products_clean.csv (a few seconds)
-python online_analysis.py    # tables, figures/ and the price check (about 40 seconds)
+python online_analysis.py    # tables, figures/, all 8 models and the price check (about one minute)
 python main.py               # the app, with the new Online Shops tab
 ```
 
@@ -208,12 +209,22 @@ Or open `final_term_analysis.ipynb` and run all cells (about one minute).
    one Tk 800,000 typo; read the pack size from 20+ ways of writing units; price per kg / litre /
    piece; 16 categories; match the app's ten staples; flag outliers (robust z-score).
 2. **EDA and charts:** prices per shop and category, the staples vs the WFP markets, the same
-   product in two shops, pack-size savings, correlations (9 charts in `figures/`).
-3. **Model:** a fair price from the product name, size, shop and category: the average of a
-   Ridge regression (TF-IDF of words and letters) and k-nearest neighbours (similar names, per
-   unit). Tested on products it never saw (`GroupKFold`): R² 0.66 on log price, typical error 31%.
-   The app uses it to flag prices like the mid-term alert: **Watch** from z = 1, **Spike** from z = 2.
-4. **Clustering:** k-means on the product names, used as a check on the category rules.
+   product in two shops, pack-size savings, correlations (10 charts in `figures/`, two of them
+   for the models).
+3. **Fair-price model (regression):** a fair price from the product name, size, shop and
+   category: the average of a Ridge regression (TF-IDF of words and letters) and k-nearest
+   neighbours (similar names, per unit). Tested on products it never saw (`GroupKFold`): R² 0.66
+   on log price, typical error 31%. A random forest was also tried and was worse (R² 0.49), so
+   it is not used. The app uses the fair price to flag prices like the mid-term alert:
+   **Watch** from z = 1, **Spike** from z = 2.
+4. **Bigger-pack trap (classification):** logistic regression, a decision tree and a random
+   forest predict whether the biggest pack costs more per unit than the smallest one. Tested
+   with 5-fold `StratifiedGroupKFold`: the random forest is best (ROC-AUC 0.72, guessing is 0.50).
+5. **Clustering:** k-means on the product names, used as a check on the category rules.
+
+In total 8 models are trained: Ridge, k-NN, random forest regressor, the Ridge + k-NN average,
+logistic regression, decision tree, random forest classifier and k-means. The notebook's
+section 7.4 has a table of all of them.
 
 ### Main findings
 
@@ -223,3 +234,5 @@ Or open `final_term_analysis.ipynb` and run all cells (about one minute).
 - Online rice, dal and eggs cost much more than the WFP market price (mostly branded or premium
   packs); onion and garlic cost less.
 - A bigger pack is a median 10% cheaper per unit, but in 14% of cases it costs more per unit.
+  A classifier spots these traps better than guessing (ROC-AUC 0.72), but not reliably, so the
+  price per unit must always be checked.

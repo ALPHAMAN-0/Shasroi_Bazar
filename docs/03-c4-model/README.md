@@ -6,10 +6,10 @@ different zoom levels. Each level zooms into one box of the level above it.
 | Level | Diagram | Shows | Audience |
 |-------|---------|-------|----------|
 | 1 | [System Context](01-system-context.md) | Shasroi Bazar as one box, its users and the outside systems | Everyone |
-| 2 | [Container](02-container.md) | The Desktop App, its data files, the reports folder and the dataset script | Technical people |
-| 3 | [Component](03-component.md) | The Python modules inside the Desktop App | Developers |
+| 2 | [Container](02-container.md) | The Desktop App, its data files, the reports folder, the dataset script; (final term) the two online scripts, the analysis notebook, the online data files and the figures folder | Technical people |
+| 3 | [Component](03-component.md) | The Python modules inside the Desktop App; (final term) the Online Shops tab and the online modules | Developers |
 | 4 | [Code](04-code.md) | The domain classes and the error classes | Developers |
-| + | [Deployment](05-deployment.md) | How the app gets onto a computer and runs there | Developers, maintainers |
+| + | [Deployment](05-deployment.md) | How the app and the analysis scripts get onto a computer and run there | Developers, maintainers |
 
 A "container" in C4 is anything that runs or stores data on its own: here the running Python
 program, the folder of data files, the reports folder and the separate dataset script. It is
@@ -67,3 +67,13 @@ diagram, a box with a dotted blue border is an artifact (a file that is copied, 
 | WFP Food Prices Dataset | External system | CSV file on HDX, downloaded by hand |
 | TCB Price List | External system | Official prices the Shopper types in by hand |
 | Windows OS | External system | Display scaling API called from `main.py` |
+| Online Shop Product Data | External system | The BD_Products_CSV repository: four raw CSV files, one per online shop, copied by hand into `Shasroi_Bazar/data/online/raw/` |
+| Online Data Files | Container (data store) | `Shasroi_Bazar/data/online/`: raw files, `products_clean.csv`, `price_check.csv`, the staples file |
+| Figures Folder | Container (data store) | `Shasroi_Bazar/figures/`: the ten charts `fig01` to `fig10` |
+| Online Data Script | Container | `Shasroi_Bazar/online_data.py`, run as `python online_data.py` |
+| Online Analysis Script | Container | `Shasroi_Bazar/online_analysis.py`, run as `python online_analysis.py` |
+| Analysis Notebook | Container | `Shasroi_Bazar/final_term_analysis.ipynb`, opened in Jupyter |
+| Online Shops Tab | Component | `OnlineTab` in `Shasroi_Bazar/gui.py`, the fifth tab of the window (after Add Price, Records, Statistics and My Basket) |
+| Online Prices | Component | `OnlinePrices` in `Shasroi_Bazar/online_manager.py` |
+| Online Data Module | Component | `Shasroi_Bazar/online_data.py` as used by the app and the notebook. The same file is the Online Data Script container when run from the command line |
+| Online Analysis Module | Component | `Shasroi_Bazar/online_analysis.py` as used by the app and the notebook. The same file is the Online Analysis Script container when run from the command line |

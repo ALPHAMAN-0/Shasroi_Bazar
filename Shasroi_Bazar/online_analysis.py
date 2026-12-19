@@ -22,13 +22,19 @@ import seaborn as sns  # noqa: E402
 from sklearn.cluster import KMeans  # noqa: E402
 from sklearn.compose import ColumnTransformer  # noqa: E402
 from sklearn.decomposition import TruncatedSVD  # noqa: E402
+from sklearn.dummy import DummyClassifier  # noqa: E402
+from sklearn.ensemble import RandomForestClassifier, RandomForestRegressor  # noqa: E402
 from sklearn.feature_extraction.text import TfidfVectorizer  # noqa: E402
-from sklearn.linear_model import Ridge  # noqa: E402
-from sklearn.metrics import adjusted_rand_score, silhouette_score  # noqa: E402
-from sklearn.model_selection import GroupKFold, GroupShuffleSplit  # noqa: E402
+from sklearn.linear_model import LogisticRegression, Ridge  # noqa: E402
+from sklearn.metrics import (adjusted_rand_score, balanced_accuracy_score,  # noqa: E402
+                             confusion_matrix, precision_score, recall_score, roc_auc_score,
+                             roc_curve, silhouette_score)
+from sklearn.model_selection import (GroupKFold, GroupShuffleSplit,  # noqa: E402
+                                     StratifiedGroupKFold)
 from sklearn.neighbors import KNeighborsRegressor  # noqa: E402
 from sklearn.pipeline import Pipeline, make_pipeline  # noqa: E402
-from sklearn.preprocessing import Normalizer, OneHotEncoder  # noqa: E402
+from sklearn.preprocessing import Normalizer, OneHotEncoder, StandardScaler  # noqa: E402
+from sklearn.tree import DecisionTreeClassifier, export_text  # noqa: E402
 
 import config  # noqa: E402
 import online_data  # noqa: E402
@@ -40,6 +46,18 @@ STAPLE_ORDER = ("RICE", "ATTA", "DAL", "OIL", "SUGAR", "ONION", "POTATO", "GARLI
 UNIT_LABELS = {"kg": "Tk per kg", "L": "Tk per litre", "pcs": "Tk per piece"}
 
 MODEL_FEATURES = ["name", "store", "category", "unit", "log_quantity", "has_size", "is_promo"]
+TRAP_GROUPS = ["store", "category", "unit"]
+TRAP_NUMBERS = ["log2_size_ratio", "log_small_size", "small_vs_category_price", "sizes",
+                "small_promo", "large_promo"]
+TRAP_BASELINE = "Baseline: always 'no trap'"
+TRAP_INPUT_LABELS = {
+    "small_vs_category_price": "small pack's unit price vs its category",
+    "log2_size_ratio": "how much bigger the big pack is",
+    "log_small_size": "size of the small pack",
+    "sizes": "number of sizes on sale",
+    "small_promo": "offer on the small pack",
+    "large_promo": "offer on the big pack",
+}
 
 
 # ---------------------------------------------------------------- data understanding
@@ -207,6 +225,8 @@ def pack_size_savings(data: pd.DataFrame) -> pd.DataFrame:
             "small_unit_price": small["unit_price"], "large_unit_price": large["unit_price"],
             "size_ratio": large["quantity"] / small["quantity"],
             "saving_percent": (1 - large["unit_price"] / small["unit_price"]) * 100,
+            "base_name": base_name, "sizes": int(group["quantity"].nunique()),
+            "small_promo": bool(small["is_promo"]), "large_promo": bool(large["is_promo"]),
         })
     return pd.DataFrame(rows)
 
@@ -275,6 +295,26 @@ def make_price_model(use_characters: bool = True, alpha: float = 1.0) -> Pipelin
     return make_pipeline(features, Ridge(alpha=alpha))
 
 
+def make_forest_model(components: int = 100, trees: int = 150) -> Pipeline:
+    """Random forest regression on the log price (a tree model, for comparison with Ridge).
+
+    Trees cannot use 100,000+ sparse word columns well, so the TF-IDF of the name words is
+    first squeezed into `components` numbers with truncated SVD. Store, category and unit are
+    one-hot, and the numbers are passed through as they are.
+    """
+    features = ColumnTransformer([
+        ("words", make_pipeline(
+            TfidfVectorizer(ngram_range=(1, 2), min_df=2, sublinear_tf=True),
+            TruncatedSVD(components, random_state=config.RANDOM_SEED)), "name"),
+        ("groups", OneHotEncoder(handle_unknown="ignore", sparse_output=False),
+         ["store", "category", "unit"]),
+        ("numbers", "passthrough", ["log_quantity", "has_size", "is_promo"]),
+    ], sparse_threshold=0)
+    return make_pipeline(features, RandomForestRegressor(
+        n_estimators=trees, min_samples_leaf=2, max_features=0.33, n_jobs=-1,
+        random_state=config.RANDOM_SEED))
+
+
 def make_neighbours_model(neighbours: int = 5) -> Pipeline:
     """k-nearest neighbours on the price per kg / litre / piece.
 
@@ -336,8 +376,9 @@ def baseline_predict(train: pd.DataFrame, test: pd.DataFrame) -> np.ndarray:
     return np.array([medians.get(key, overall) for key in keys])
 
 
-def evaluate_models(data: pd.DataFrame) -> tuple[pd.DataFrame, dict]:
-    """Hold out 20% of the products (by name) and compare five approaches on them."""
+def evaluate_models(data: pd.DataFrame, forest_components: int = 100
+                    ) -> tuple[pd.DataFrame, dict]:
+    """Hold out 20% of the products (by name) and compare six approaches on them."""
     usable = data[~data["is_outlier"]]
     target = np.log(usable["price"]).to_numpy()
     splitter = GroupShuffleSplit(n_splits=1, test_size=0.2, random_state=config.RANDOM_SEED)
@@ -351,6 +392,8 @@ def evaluate_models(data: pd.DataFrame) -> tuple[pd.DataFrame, dict]:
         model = make_price_model(use_characters)
         model.fit(train_table, target[train_rows])
         results[label] = model.predict(test_table)
+    forest = make_forest_model(forest_components).fit(train_table, target[train_rows])
+    results["Random forest (name SVD)"] = forest.predict(test_table)
     final = PriceModel().fit(train_table, target[train_rows])
     results["k-nearest neighbours (k=5)"] = final.predict_neighbours(test_table)
     results["Average of Ridge + neighbours"] = final.predict(test_table)
@@ -423,6 +466,140 @@ def price_check(data: pd.DataFrame, out_of_fold: np.ndarray) -> pd.DataFrame:
     usable["z"] = (residual / spread).round(2)
     usable["level"] = [price_level(z) for z in usable["z"]]
     return usable
+
+
+# ---------------------------------------------------------------- bigger-pack trap classifier
+
+def pack_trap_table(data: pd.DataFrame, savings: pd.DataFrame | None = None) -> pd.DataFrame:
+    """One row per product that a store sells in two or more sizes, ready for a classifier.
+
+    The answer to learn, is_trap, is 1 when the biggest pack costs MORE per kg / litre / piece
+    than the smallest pack (a "bigger-pack trap"). The inputs are things a shopper can see
+    before buying the big pack: store, category, unit, how much bigger the big pack is, the
+    small pack's size, how dear the small pack is for its category, how many sizes are on
+    sale, and whether either pack has an offer in its name.
+
+    The typical price per unit of each category comes from all products. It never uses the
+    label, and a check that worked it out again inside each cross-validation fold (training
+    products only) gave the same score, so it does not leak the answer.
+    """
+    savings = pack_size_savings(data) if savings is None else savings
+    usable = data[data["size_unit"].notna() & ~data["is_outlier"]]
+    typical = usable.groupby(["category", "base_unit"])["unit_price"].median()
+    category_price = np.array([typical.get(key, np.nan) for key in
+                               zip(savings["category"], savings["unit"])], dtype=float)
+    small_vs_category = np.log(savings["small_unit_price"].to_numpy() / category_price)
+    return pd.DataFrame({
+        "store": savings["store"],
+        "category": savings["category"],
+        "unit": savings["unit"],
+        "log2_size_ratio": np.log2(savings["size_ratio"]),
+        "log_small_size": np.log(savings["small_size"]),
+        "small_vs_category_price": np.nan_to_num(small_vs_category),
+        "sizes": savings["sizes"].astype(int),
+        "small_promo": savings["small_promo"].astype(int),
+        "large_promo": savings["large_promo"].astype(int),
+        "base_name": savings["base_name"],
+        "product": savings["product"],
+        "is_trap": (savings["large_unit_price"] > savings["small_unit_price"]).astype(int),
+    }, index=savings.index)
+
+
+def make_trap_models() -> dict:
+    """A baseline and three classifiers for the bigger-pack trap.
+
+    class_weight="balanced" makes a missed trap (the rare class, about 14%) count as much as
+    all the normal packs together, so the models do not simply answer "no trap" every time.
+    """
+    def inputs(scale: bool) -> ColumnTransformer:
+        return ColumnTransformer([
+            ("groups", OneHotEncoder(handle_unknown="ignore"), TRAP_GROUPS),
+            ("numbers", StandardScaler() if scale else "passthrough", TRAP_NUMBERS),
+        ])
+
+    seed = config.RANDOM_SEED
+    return {
+        TRAP_BASELINE: make_pipeline(inputs(False),
+                                                    DummyClassifier(strategy="most_frequent")),
+        "Logistic regression": make_pipeline(inputs(True), LogisticRegression(
+            class_weight="balanced", max_iter=2000)),
+        "Decision tree (depth 4)": make_pipeline(inputs(False), DecisionTreeClassifier(
+            max_depth=4, min_samples_leaf=20, class_weight="balanced", random_state=seed)),
+        "Random forest (300 trees)": make_pipeline(inputs(False), RandomForestClassifier(
+            n_estimators=300, min_samples_leaf=5, class_weight="balanced", n_jobs=-1,
+            random_state=seed)),
+    }
+
+
+def input_names(model: Pipeline) -> list[str]:
+    """Readable names of the columns a fitted pipeline's first step makes."""
+    names = model[:-1].get_feature_names_out()
+    return [name.split("__", 1)[-1] for name in names]
+
+
+def grouped_importance(model: Pipeline) -> pd.Series:
+    """Feature importance of a fitted tree model, with the one-hot columns of each input
+    (for example every store_...) added together, so each input gets one number."""
+    totals = {}
+    for name, value in zip(input_names(model), model[-1].feature_importances_):
+        source = next((group for group in TRAP_GROUPS if name.startswith(group + "_")), name)
+        totals[source] = totals.get(source, 0.0) + float(value)
+    return pd.Series(totals).sort_values(ascending=False)
+
+
+def evaluate_trap_models(table: pd.DataFrame, folds: int = 5) -> tuple[pd.DataFrame, dict]:
+    """Cross-validate every trap model with the same 5 folds.
+
+    StratifiedGroupKFold keeps each fold close to the overall share of traps (stratified) and
+    puts all the rows of one product name in the same fold (grouped), so a model is never
+    tested on a product it has seen at another store. Each row's probability comes from the
+    model that did not see it; the scores are measured on all those out-of-fold answers.
+    """
+    inputs = table[TRAP_GROUPS + TRAP_NUMBERS]
+    target = table["is_trap"].to_numpy()
+    splitter = StratifiedGroupKFold(n_splits=folds, shuffle=True, random_state=config.RANDOM_SEED)
+    splits = list(splitter.split(inputs, target, table["base_name"]))
+
+    rows, probabilities = [], {}
+    for label, model in make_trap_models().items():
+        probability = np.zeros(len(table))
+        fold_auc = []
+        for train_rows, test_rows in splits:
+            model.fit(inputs.iloc[train_rows], target[train_rows])
+            probability[test_rows] = model.predict_proba(inputs.iloc[test_rows])[:, 1]
+            fold_auc.append(roc_auc_score(target[test_rows], probability[test_rows]))
+        # 0.5 is the default cut, not a tuned one: tuning it on these same answers would
+        # make the scores look better than they are.
+        predicted = (probability >= 0.5).astype(int)
+        probabilities[label] = probability
+        rows.append({
+            "model": label,
+            "roc_auc": roc_auc_score(target, probability),
+            "auc_fold_min": min(fold_auc),
+            "auc_fold_max": max(fold_auc),
+            "balanced_accuracy": balanced_accuracy_score(target, predicted),
+            "traps_found_percent": recall_score(target, predicted, zero_division=0) * 100,
+            "alerts_correct_percent": precision_score(target, predicted, zero_division=0) * 100,
+            "accuracy_percent": float((predicted == target).mean() * 100),
+        })
+    scores = pd.DataFrame(rows).set_index("model")
+
+    best = scores.drop(index=TRAP_BASELINE)["roc_auc"].idxmax()
+    scores = scores.round(3)
+    models = make_trap_models()
+    tree = models["Decision tree (depth 4)"].fit(inputs, target)
+    forest = models["Random forest (300 trees)"].fit(inputs, target)
+    details = {
+        "target": target,
+        "probabilities": probabilities,
+        "best": best,
+        "confusion": confusion_matrix(target, (probabilities[best] >= 0.5).astype(int)),
+        "tree_rules": export_text(tree[-1], feature_names=input_names(tree), decimals=2),
+        "importance": grouped_importance(forest),
+        "products": len(table),
+        "trap_percent": round(float(target.mean() * 100), 1),
+    }
+    return scores, details
 
 
 # ---------------------------------------------------------------- clustering
@@ -642,7 +819,10 @@ def plot_correlations(correlations: pd.DataFrame):
 def plot_model_results(table: pd.DataFrame, details: dict):
     figure, axes = plt.subplots(1, 3, figsize=(16, 4.8))
     names = [label.replace(": ", ":\n") for label in table.index]
-    colours = ["#9ca3af", "#93c5fd", "#60a5fa", "#fbbf24", "#1f6f5c"][:len(table)]
+    palette = {"Baseline": "#9ca3af", "Ridge": "#60a5fa", "Random": "#a78bfa",
+               "k-nearest": "#fbbf24", "Average": "#1f6f5c"}
+    colours = [next((c for key, c in palette.items() if label.startswith(key)), "#60a5fa")
+               for label in table.index]
     axes[0].barh(names, table["median_abs_percent_error"], color=colours)
     for y, (error, r2) in enumerate(zip(table["median_abs_percent_error"], table["r2_log"])):
         axes[0].text(error + 1, y, f"{error:.0f}%  (R² {r2:.2f})", va="center", fontsize=8)
@@ -671,6 +851,35 @@ def plot_model_results(table: pd.DataFrame, details: dict):
     return save(figure, "fig09_price_model")
 
 
+def plot_trap_models(scores: pd.DataFrame, details: dict):
+    figure, axes = plt.subplots(1, 3, figsize=(16, 4.8))
+    colours = {"Logistic regression": "#2563eb", "Decision tree (depth 4)": "#d97706",
+               "Random forest (300 trees)": "#1f6f5c"}
+    for label, colour in colours.items():
+        false_alarm, found, _ = roc_curve(details["target"], details["probabilities"][label])
+        axes[0].plot(false_alarm, found, color=colour, linewidth=1.8,
+                     label=f"{label} (AUC {scores.loc[label, 'roc_auc']:.2f})")
+    axes[0].plot([0, 1], [0, 1], color="#9ca3af", linestyle="--", label="guessing (AUC 0.50)")
+    axes[0].set_title("ROC curves, 5-fold cross-validation")
+    axes[0].set_xlabel("Share of normal packs wrongly flagged")
+    axes[0].set_ylabel("Share of traps found")
+    axes[0].legend(fontsize=8, loc="lower right")
+
+    labels = ["no trap", "trap"]
+    sns.heatmap(details["confusion"], annot=True, fmt="d", cmap="Greens", cbar=False,
+                xticklabels=labels, yticklabels=labels, ax=axes[1])
+    axes[1].set_title(f"{details['best']}: what it said vs the truth")
+    axes[1].set_xlabel("Model said")
+    axes[1].set_ylabel("Truth")
+
+    importance = details["importance"].head(9)[::-1]
+    axes[2].barh([TRAP_INPUT_LABELS.get(name, name) for name in importance.index],
+                 importance.values, color="#1f6f5c")
+    axes[2].set_title("What the random forest looks at most")
+    axes[2].set_xlabel("Importance (share of all splits' gain)")
+    return save(figure, "fig10_pack_trap_classifier")
+
+
 # ---------------------------------------------------------------- run everything
 
 def run_all(data: pd.DataFrame | None = None) -> dict:
@@ -692,6 +901,8 @@ def run_all(data: pd.DataFrame | None = None) -> dict:
     results["checked"][["product_key", "store", "name", "price", "fair_price",
                         "price_vs_fair_percent", "z", "level"]].to_csv(
         config.ONLINE_PRICE_CHECK_FILE, index=False)
+    results["traps"] = pack_trap_table(data, results["savings"])
+    results["trap_models"], results["trap_details"] = evaluate_trap_models(results["traps"])
 
     plot_category_heatmap(data)
     plot_price_distribution(data)
@@ -702,6 +913,7 @@ def run_all(data: pd.DataFrame | None = None) -> dict:
     plot_pack_sizes(results["savings"])
     plot_correlations(results["correlations"])
     plot_model_results(results["models"], results["details"])
+    plot_trap_models(results["trap_models"], results["trap_details"])
     plt.close("all")
     return results
 
@@ -719,6 +931,7 @@ def main() -> int:
     print(results["cheapest"])
     print(results["models"])
     print(results["cv"])
+    print(results["trap_models"])
     print(f"Charts saved to {config.FIGURES_FOLDER}")
     return 0
 

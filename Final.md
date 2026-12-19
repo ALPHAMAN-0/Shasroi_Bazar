@@ -276,28 +276,30 @@ desktop app that tracks food prices around Dhaka, flags Normal / Watch / Spike p
 a weekly basket (see [README.md](README.md) and [docs/](docs/README.md)). For the final term it
 was extended with **42,191 prices from four online shops** (Chaldal, Shwapno, Prince Bazar,
 Arogga) from [BD_Products_CSV](https://github.com/ALPHAMAN-0/BD_Products_CSV). The whole workflow
-is in `Shasroi_Bazar/final_term_analysis.ipynb`. Status on 2026-12-19:
+is in `Shasroi_Bazar/final_term_analysis.ipynb`. Status on 2026-12-19 (updated after the final
+round of work, see [finalSummirise.md](finalSummirise.md)):
 
 | Workflow step | Where it is done | Status |
 |---------------|------------------|--------|
-| 1. Problem Definition | Notebook §1: problem, 4 objectives, 6 analytical questions (Q1-Q6), link to the mid-term | Done |
-| 2. Data Collection | `data/online/raw/` (4 CSV files, 42,191 rows, collected 10-12 Nov 2026, source commit `0c1cbcd`) plus the mid-term WFP data; sources and terms in notebook §2 and the app README | Done |
+| 1. Problem Definition | Notebook §1: problem, 5 objectives, 7 analytical questions (Q1-Q7), link to the mid-term | Done |
+| 2. Data Collection | `data/online/raw/` (4 CSV files, 42,191 rows, collected 10-12 Nov 2026, source commit `0c1cbcd`) plus the mid-term WFP data; sources, licences and columns in `Shasroi_Bazar/data/README.md`, notebook §2 and the app README | Done |
 | 3. Data Understanding | Notebook §3: types, blanks, distinct values, price statistics per shop; `online_analysis.dataset_overview()` | Done |
 | 4. EDA | Notebook §4 (raw data: skew, typo, duplicates, unit spellings) and §6 (shops, categories, staples vs markets, same product in two shops, pack sizes, correlations) | Done |
 | 5. Data Cleaning | `online_data.py`: missing and non-numeric checks, 1,342 duplicates dropped, one Tk 800,000 typo dropped, units made the same, price per kg / litre / piece, 16 categories, the 10 staples matched, outliers flagged. Processed file `data/online/products_clean.csv` (40,848 rows) | Done |
-| 6. Visualization | 9 Matplotlib / Seaborn charts in `Shasroi_Bazar/figures/` | Done |
-| 7. Modeling | Supervised: fair-price model (Ridge + k-NN average), held-out products R² 0.66, `GroupKFold` CV R² 0.661 ± 0.006, typical error 31%, vs a baseline of R² 0.11. Unsupervised: k-means on product names (silhouette, ARI, purity) | Done |
-| 8. Interpretation | Notebook §8: answers to Q1-Q6, meaning for users, limitations, link to the price-alert problem | Done |
+| 6. Visualization | 10 Matplotlib / Seaborn charts in `Shasroi_Bazar/figures/` (fig10 is the new trap classifier) | Done |
+| 7. Modeling | **8 models trained.** Regression (fair price): Ridge, k-NN, random forest (R² 0.49, not used) and the final Ridge + k-NN average: held-out R² 0.66, `GroupKFold` CV R² 0.661 ± 0.006, typical error 31%, vs a baseline of R² 0.11. Classification (new, bigger-pack trap): logistic regression, decision tree, random forest; best ROC-AUC 0.72 (`StratifiedGroupKFold`) vs 0.50 for the baseline. Unsupervised: k-means on product names (silhouette, ARI, purity). Table of all models in notebook §7.4 | Done |
+| 8. Interpretation | Notebook §8: answers to Q1-Q7, meaning for users, limitations, link to the price-alert problem | Done |
 | App extension | New **Online Shops** tab: search, staples vs WFP markets, price check with Normal / Watch / Spike (`online_manager.py`, `gui.py`) | Done |
 | Libraries | NumPy, pandas, Matplotlib, Seaborn, scikit-learn (`requirements.txt`) | Done |
-| Report (max 7 pages) | `Submission/` still holds only the **mid-term** report | **Missing** |
-| Presentation | `Submission/` still holds only the **mid-term** slides | **Missing** |
+| Report (max 7 pages) | `Submission/Shasroi_Bazar_Final_Term_Report.pdf` (5 A4 pages) and `.docx`, built from `Shasroi_Bazar_Final_Term_Report.md` by `python build_final_report.py` | Done |
+| Presentation | `Submission/Shasroi_Bazar_Final_Term_Presentation.pptx`: 15 slides with speaker notes, covering all 7 points of §3 and a demo plan | Done |
 
 Known limits (also in notebook §8): the online data is one snapshot (Nov 2026), so trends come
 only from the WFP data; WFP's newest month differs by product (onion Jan 2026, potato Feb 2026);
 online staples are often branded or premium packs, unlike WFP's coarse rice and loose items;
 only 21,660 of Arogga's 58,219 products were collected; some Chaldal sizes from picture names
-lose their decimal point.
+lose their decimal point; the bigger-pack trap label compares only the smallest and biggest pack,
+so some "traps" are really different products.
 
 ---
 
@@ -314,7 +316,7 @@ Every requirement in the PDF, as a checklist.
 
 - [x] Problem definition: problem, objectives and analytical questions
 - [x] Data collection from the application, public datasets, APIs, surveys or other sources
-- [x] Source of every dataset documented
+- [x] Source of every dataset documented (`Shasroi_Bazar/data/README.md`, notebook §2, report §2)
 - [x] Data understanding: structure, variables, data types, basic statistics
 - [x] EDA: patterns, trends, distributions, relationships
 - [x] Cleaning: missing values handled (checked: none in name or price; missing pack sizes kept as NaN)
@@ -333,14 +335,14 @@ Every requirement in the PDF, as a checklist.
 
 **Presentation (§3)**
 
-- [ ] Original application and its extension
-- [ ] Problem and objectives
-- [ ] Dataset and data processing workflow
-- [ ] Exploratory analysis and visualizations
-- [ ] Analytical techniques or ML model, where applicable
-- [ ] Key findings and conclusions
-- [ ] Live demonstration of the project
-- [ ] Every group member can explain the implementation and analysis
+- [x] Original application and its extension
+- [x] Problem and objectives
+- [x] Dataset and data processing workflow
+- [x] Exploratory analysis and visualizations
+- [x] Analytical techniques or ML model, where applicable
+- [x] Key findings and conclusions
+- [ ] Live demonstration of the project (slides ready, with a 4-step demo plan on the last slide; the demo itself is on the day)
+- [ ] Every group member can explain the implementation and analysis (study [finalSummirise.md](finalSummirise.md) §4-§6 and §9)
 
 **Code quality (§4)**
 
@@ -349,8 +351,8 @@ Every requirement in the PDF, as a checklist.
 
 **Submission (§5, §6)**
 
-- [ ] Project report, maximum 7 pages: project, data source, processing, analysis,
-      visualizations, findings, methodology
+- [x] Project report, maximum 7 pages: project, data source, processing, analysis,
+      visualizations, findings, methodology (5 pages, `Submission/Shasroi_Bazar_Final_Term_Report.pdf`)
 - [x] All Python source files or notebooks needed to run the project
 - [x] Dataset(s) with sources clearly identified
 - [x] Processed dataset included where applicable
