@@ -182,6 +182,29 @@ class TestDataUnderstanding(unittest.TestCase):
         self.assertEqual(list(table["share_percent"]), [75.0, 25.0])
 
 
+class TestTooLittleData(unittest.TestCase):
+    def make_packs(self, count: int) -> pd.DataFrame:
+        """Ek category r pack: size joto boro, per-kg dam toto kom."""
+        sizes = np.arange(1.0, count + 1)
+        return pd.DataFrame({"category": "Pulses", "base_unit": "kg", "is_outlier": False,
+                             "quantity": sizes, "unit_price": 200.0 - sizes})
+
+    def test_no_shared_product_gives_an_empty_table(self):
+        matched = pd.DataFrame({"Chaldal": [100.0, np.nan], "Shwapno": [np.nan, 50.0]})
+        pairs = online_analysis.store_pair_differences(matched)
+        self.assertTrue(pairs.empty)
+        self.assertIn("shared_products", pairs.columns)
+
+    def test_category_with_few_packs_is_left_out(self):
+        table = online_analysis.size_price_correlation(self.make_packs(29))
+        self.assertTrue(table.empty)
+        self.assertEqual(list(table.columns), ["category", "packs", "spearman_rho"])
+
+    def test_category_with_enough_packs_gets_a_correlation(self):
+        table = online_analysis.size_price_correlation(self.make_packs(30))
+        self.assertEqual(table.iloc[0].tolist(), ["Pulses", 30, -1.0])
+
+
 class TestPackTrapClassifier(unittest.TestCase):
     def setUp(self):
         self.data = make_products()

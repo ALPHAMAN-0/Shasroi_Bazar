@@ -167,7 +167,10 @@ def store_pair_differences(matched: pd.DataFrame) -> pd.DataFrame:
                 "median_when_different": round(float(different.median()), 1)
                 if len(different) else 0.0,
             })
-    return pd.DataFrame(rows).sort_values("shared_products", ascending=False)
+    columns = ["store_a", "store_b", "shared_products", "same_price_percent",
+               "a_cheaper_percent", "b_cheaper_percent", "mean_a_vs_b_percent",
+               "median_when_different"]
+    return pd.DataFrame(rows, columns=columns).sort_values("shared_products", ascending=False)
 
 
 def cheapest_store_counts(matched: pd.DataFrame) -> pd.DataFrame:
@@ -225,7 +228,8 @@ def size_price_correlation(data: pd.DataFrame) -> pd.DataFrame:
             continue
         rho = group["quantity"].corr(group["unit_price"], method="spearman")
         rows.append({"category": category, "packs": len(group), "spearman_rho": round(rho, 2)})
-    return pd.DataFrame(rows).sort_values("spearman_rho")
+    columns = ["category", "packs", "spearman_rho"]
+    return pd.DataFrame(rows, columns=columns).sort_values("spearman_rho")
 
 
 def numeric_correlations(data: pd.DataFrame) -> pd.DataFrame:
