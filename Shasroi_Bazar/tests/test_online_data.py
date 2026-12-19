@@ -1,5 +1,7 @@
 import math
+import tempfile
 import unittest
+from pathlib import Path
 
 import pandas as pd
 
@@ -124,6 +126,32 @@ class TestClean(unittest.TestCase):
         self.assertEqual(sugar["staple_id"], "SUGAR")
         self.assertEqual(sugar["unit_price"], 110.0)
         self.assertEqual(sugar["category"], "Sugar, salt & spices")
+
+
+class TestNumbersAndUnits(unittest.TestCase):
+    def test_leading_zero_means_decimal(self):
+        self.assertEqual(online_data.read_number("025"), 0.25)
+        self.assertEqual(online_data.read_number("2.5"), 2.5)
+
+    def test_too_big_units_are_changed(self):
+        cases = [
+            ((250.0, "L"), (250.0, "ml")),
+            ((1.0, "L"), (1.0, "L")),
+            ((500.0, "kg"), (500.0, "g")),
+            ((50, "L"), (50, "ml")),
+        ]
+        for (value, unit), expected in cases:
+            with self.subTest(value=value, unit=unit):
+                self.assertEqual(online_data.fix_unit(value, unit), expected)
+
+
+class TestLoadRaw(unittest.TestCase):
+    def test_missing_column_is_reported(self):
+        with tempfile.TemporaryDirectory() as temp:
+            folder = Path(temp)
+            (folder / "chaldal.csv").write_text("name\nTeer Sugar\n", encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "chaldal.csv is missing the columns"):
+                online_data.load_raw(folder)
 
 
 if __name__ == "__main__":
