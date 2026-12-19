@@ -1,9 +1,15 @@
 ---
 title: "Shasroi Bazar: Online Food Price Analysis"
 subtitle: "CSC 4162 Programming in Python · Final-Term Project Report · Fall 2026-27"
-author: "Siam Hossain, Sumaiya Akter Roshni, Maria Linda Gomes (IDs 24-56637-1, 23-53027-3, 23-52979-3)"
+author: "Siam Hossain, Sumaiya Akter Roshni, Maria Linda Gomes"
 date: "19 December 2026"
 ---
+
+| Group member | Student ID | GitHub |
+|------------|------|-----------|
+| Siam Hossain | 24-56637-1 | ALPHAMAN-0 |
+| Sumaiya Akter Roshni | 23-53027-3 | sumaiya-akter-roshni |
+| Maria Linda Gomes | 23-52979-3 | marialindagomes |
 
 ## 1. Project, problem and objectives
 
@@ -18,7 +24,7 @@ normal?" only for ten staples in four markets.
 
 **The final-term extension** adds a Data Science workflow on **42,191 prices from four online
 shops** (Chaldal, Shwapno, Prince Bazar and Arogga) and puts the results back into the app as a
-new **Online Shops** tab (search, staples next to the market prices, and a price check).
+new **Online Shops** tab (search, staples next to the market prices, a price check and product photos).
 
 **Objectives.** (1) Turn the raw online prices into a clean, documented dataset. (2) Compare the
 ten staples online with the WFP market prices. (3) Find which shop is cheaper for the same product
@@ -175,9 +181,20 @@ exposed a wrong category rule ("cream" in *ice cream* matched the skin-cream rul
 regressor, (4) Ridge + k-NN average (used in the app), (5) logistic regression, (6) decision tree,
 (7) random forest classifier, (8) k-means.
 
+**Where the models are trained.** No model file is saved: every run trains again from
+`products_clean.csv` with random seed 42 (`config.py` line 45), so the scores repeat.
+
+| Models | Trained in (function, lines) | Data and test | Started by |
+|-----|-------------|-------------|------------|
+| 1-4 | online_analysis.py evaluate_models() 346-376 | 80% of product names train, 20% test (GroupShuffleSplit) | run_all() 820-853: notebook §6 or python online_analysis.py |
+| 4 | cross_validate() 390-406 | 5 folds (GroupKFold) | run_all() |
+| 5-7 | evaluate_trap_models() 499-544 | 2,163 products, 5 folds (StratifiedGroupKFold) | run_all() |
+| 8 | cluster_names() 549-595 | 19,177 grocery names | notebook §7.2 |
+| 4 (app) | online_manager.py OnlinePrices.train_model() 99-111 | all 40,665 products that are not outliers | the first price check in the Online Shops tab |
+
 ## 7. Findings and interpretation
 
-* **Q1.** 40,848 clean products, half of them medicines. Prices are strongly right-skewed.
+* **Q1.** 40,848 clean products, about half of them from the pharmacy Arogga. Prices are strongly right-skewed.
 * **Q2.** Online staples are mostly dearer than the market, but the cheapest online packs are
   close to the market price. The gap is mostly premium and branded packs.
 * **Q3.** Half of shared products cost the same everywhere. Where prices differ, Chaldal is most
@@ -213,10 +230,30 @@ deviations), using a machine-learning estimate instead of a price history.
 ## 9. Methodology, code and reproducibility
 
 The work follows the eight steps of the course brief, in `final_term_analysis.ipynb`. All logic
-lives in three modules, so the notebook, the app and the tests share the same code:
-`online_data.py` (load and clean), `online_analysis.py` (tables, charts, all eight models) and
-`online_manager.py` (the Online Shops tab). Libraries: NumPy, pandas, Matplotlib, Seaborn and
+lives in four modules, so the notebook, the app and the tests share the same code:
+`online_data.py` (load and clean), `online_analysis.py` (tables, charts, all eight models),
+`online_manager.py` (the Online Shops tab) and `online_photos.py` (product photos). Libraries: NumPy, pandas, Matplotlib, Seaborn and
 scikit-learn. A fixed random seed (42) makes every result repeatable. **To reproduce:**
 `pip install -r requirements.txt`, then `python online_data.py` and `python online_analysis.py`,
-or run the notebook from top to bottom (about one minute). 84 unit tests cover the cleaning,
-the analysis and the models.
+or run the notebook from top to bottom (about one minute). 101 unit tests (54 from the mid-term) cover the
+cleaning, the analysis, the models, the app and the photos.
+
+## 10. Where each requirement is covered
+
+Every requirement of the course brief (explained in `Final.md`), with the place where it is done.
+NB = the notebook `final_term_analysis.ipynb`; code paths are in `Shasroi_Bazar/`, data paths in
+`Shasroi_Bazar/data/`.
+
+| Requirement | Notebook / report | Code (file, function, lines) | Data |
+|-------|--------|-----------------|------------|
+| Problem definition | NB §1, report §1 | (text) | - |
+| Data collection | NB §2, report §2 | online_data.py load_raw() 328-339 | online/raw/ (4 files), dataset_prices.csv, sources in README.md |
+| Data understanding | NB §3, report §3 | online_analysis.py dataset_overview() 56-70, store_summary() 73-85 | the raw files |
+| EDA | NB §4 and §6, report §5 | online_analysis.py staple_comparison() 117-138 to numeric_correlations() 231-241 | online/products_clean.csv, dataset_prices.csv |
+| Cleaning | NB §5, report §4 | online_data.py clean() 363-435, parse_size() 257-284, robust_outliers() 342-349 | raw files in, online/products_clean.csv out |
+| Visualization | NB §6, report §5 | online_analysis.py plot_*() 612-815 | figures/ (10 charts) |
+| Modeling | NB §7, report §6 | online_analysis.py lines 246-595 (table in §6) | online/price_check.csv |
+| Interpretation | NB §8, report §7-§8 | (text) | - |
+| App extension | report §1, §7 | gui.py OnlineTab 652-910, online_manager.py OnlinePrices 22-142 | online/products_clean.csv, online/staples_online_vs_market.csv |
+| Libraries | report §9 | requirements.txt | - |
+| Submission | this report | all of Shasroi_Bazar/, tests/ (101 tests) | raw and processed data, README.md |

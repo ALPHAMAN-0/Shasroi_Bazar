@@ -291,8 +291,8 @@ round of work, see [finalSummirise.md](finalSummirise.md)):
 | 8. Interpretation | Notebook §8: answers to Q1-Q7, meaning for users, limitations, link to the price-alert problem | Done |
 | App extension | New **Online Shops** tab: search, staples vs WFP markets, price check with Normal / Watch / Spike (`online_manager.py`, `gui.py`) | Done |
 | Libraries | NumPy, pandas, Matplotlib, Seaborn, scikit-learn (`requirements.txt`) | Done |
-| Report (max 7 pages) | `Submission/Shasroi_Bazar_Final_Term_Report.pdf` (5 A4 pages) and `.docx`, built from `Shasroi_Bazar_Final_Term_Report.md` by `python build_final_report.py` | Done |
-| Presentation | `Submission/Shasroi_Bazar_Final_Term_Presentation.pptx`: 15 slides with speaker notes, covering all 7 points of §3 and a demo plan | Done |
+| Report (max 7 pages) | `Submission/Shasroi_Bazar_Final_Term_Report.pdf` (6 A4 pages, with the group members, where the models are trained and a requirement coverage table) and `.docx`, built from `Shasroi_Bazar_Final_Term_Report.md` by `python build_final_report.py` | Done |
+| Presentation | `Submission/Shasroi_Bazar_Final_Term_Presentation.pptx`: 15 slides with speaker notes, covering all 7 points of §3 and a demo plan. `Submission/Shasroi_Bazar_Final_md_Coverage_Map.pptx`: 21 slides that map every topic of this file to its file, code lines and dataset, with the group members and where each model is trained | Done |
 
 Known limits (also in notebook §8): the online data is one snapshot (Nov 2026), so trends come
 only from the WFP data; WFP's newest month differs by product (onion Jan 2026, potato Feb 2026);
@@ -352,7 +352,7 @@ Every requirement in the PDF, as a checklist.
 **Submission (§5, §6)**
 
 - [x] Project report, maximum 7 pages: project, data source, processing, analysis,
-      visualizations, findings, methodology (5 pages, `Submission/Shasroi_Bazar_Final_Term_Report.pdf`)
+      visualizations, findings, methodology (6 pages, `Submission/Shasroi_Bazar_Final_Term_Report.pdf`)
 - [x] All Python source files or notebooks needed to run the project
 - [x] Dataset(s) with sources clearly identified
 - [x] Processed dataset included where applicable

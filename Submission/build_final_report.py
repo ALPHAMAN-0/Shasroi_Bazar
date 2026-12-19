@@ -23,15 +23,15 @@ PAGE_SETUP = ('<w:footerReference w:type="default" r:id="rIdPageNumberFooter"/>'
 FOOTER = ('<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
           '<w:ftr xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">'
           '<w:p><w:pPr><w:jc w:val="center"/></w:pPr>'
-          '<w:r><w:rPr><w:sz w:val="16"/></w:rPr><w:t xml:space="preserve">Shasroi Bazar · final-term report · page </w:t></w:r>'
+          '<w:r><w:rPr><w:sz w:val="16"/></w:rPr><w:t xml:space="preserve">Shasroi Bazar · {label} · page </w:t></w:r>'
           '<w:r><w:rPr><w:sz w:val="16"/></w:rPr><w:fldChar w:fldCharType="begin"/></w:r>'
           '<w:r><w:rPr><w:sz w:val="16"/></w:rPr><w:instrText xml:space="preserve"> PAGE </w:instrText></w:r>'
           '<w:r><w:rPr><w:sz w:val="16"/></w:rPr><w:fldChar w:fldCharType="end"/></w:r>'
           '</w:p></w:ftr>')
 
 
-def set_page(docx: Path) -> None:
-    """Pandoc output e A4 page ar page-number footer boshai."""
+def set_page(docx: Path, code_size: int | None = None, label: str = "final-term report") -> None:
+    """Pandoc output e A4 page ar page-number footer boshai; code_size dile code er font choto kori."""
     with tempfile.TemporaryDirectory() as temp:
         copy = Path(temp) / "in.docx"
         shutil.copy(docx, copy)
@@ -45,6 +45,11 @@ def set_page(docx: Path) -> None:
                                   text, flags=re.S)
                     if 'xmlns:r="' not in text[:2000]:
                         sys.exit("document.xml has no r: namespace")
+                    data = text.encode("utf-8")
+                elif item.filename == "word/styles.xml" and code_size:
+                    text = data.decode("utf-8")
+                    text = re.sub(r'(w:styleId="VerbatimChar".*?<w:sz w:val=")\d+(")',
+                                  lambda m: m.group(1) + str(code_size * 2) + m.group(2), text, flags=re.S)
                     data = text.encode("utf-8")
                 elif item.filename == "word/_rels/document.xml.rels":
                     text = data.decode("utf-8").replace(
@@ -60,7 +65,7 @@ def set_page(docx: Path) -> None:
                         'vnd.openxmlformats-officedocument.wordprocessingml.footer+xml"/></Types>')
                     data = text.encode("utf-8")
                 new.writestr(item, data)
-            new.writestr("word/footer_page.xml", FOOTER)
+            new.writestr("word/footer_page.xml", FOOTER.replace("{label}", label))
 
 
 def page_count(pdf: Path) -> int:
@@ -69,13 +74,22 @@ def page_count(pdf: Path) -> int:
 
 
 def main() -> int:
-    subprocess.run(["pandoc", str(SOURCE), "-o", str(DOCX), f"--reference-doc={TEMPLATE}",
+    # onno .md dile (jemon contribution guide) oitao build kori; 7 page limit shudhu report e
+    source = Path(sys.argv[1]).resolve() if len(sys.argv) > 1 else SOURCE
+    docx, pdf = source.with_suffix(".docx"), source.with_suffix(".pdf")
+    subprocess.run(["pandoc", str(source), "-o", str(docx), f"--reference-doc={TEMPLATE}",
                     f"--resource-path={FOLDER}"], check=True, cwd=FOLDER)
-    set_page(DOCX)
+    if source == SOURCE:
+        set_page(docx)
+    else:
+        set_page(docx, code_size=8, label="work split and code guide")
     subprocess.run(["soffice", "--headless", "--convert-to", "pdf", "--outdir", str(FOLDER),
-                    str(DOCX)], check=True, capture_output=True)
-    pages = page_count(PDF)
-    print(f"{DOCX.name} and {PDF.name}: {pages} pages (limit {MAX_PAGES})")
+                    str(docx)], check=True, capture_output=True)
+    pages = page_count(pdf)
+    if source != SOURCE:
+        print(f"{docx.name} and {pdf.name}: {pages} pages")
+        return 0
+    print(f"{docx.name} and {pdf.name}: {pages} pages (limit {MAX_PAGES})")
     return 0 if pages <= MAX_PAGES else 1
 
 

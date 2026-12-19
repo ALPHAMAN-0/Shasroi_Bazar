@@ -39,7 +39,7 @@ k-means clustering) and the new Online Shops tab were already done. The **final 
 | 3 | Added a new chart for the classifier | `Shasroi_Bazar/figures/fig10_pack_trap_classifier.png` |
 | 4 | Added 4 new unit tests for the new models | `Shasroi_Bazar/tests/test_online_analysis.py` |
 | 5 | Updated the notebook (new Q7, new section 7.3, a table of all models in 7.4, new answers in §8) and ran it again from top to bottom | `Shasroi_Bazar/final_term_analysis.ipynb` |
-| 6 | Wrote the **final report** (5 pages, the limit is 7) as Word and PDF | `Submission/Shasroi_Bazar_Final_Term_Report.pdf` / `.docx` / `.md` |
+| 6 | Wrote the **final report** (6 pages, the limit is 7) as Word and PDF | `Submission/Shasroi_Bazar_Final_Term_Report.pdf` / `.docx` / `.md` |
 | 7 | Added a one-command report builder | `Submission/build_final_report.py`, `Submission/report_template.docx` |
 | 8 | Made the **final presentation** with speaker notes | `Submission/Shasroi_Bazar_Final_Term_Presentation.pptx` |
 | 9 | Updated the project documentation (arc42, C4, ADRs, RTM) with the `/documentation` skill | `docs/` |
@@ -106,7 +106,9 @@ Four new tests:
 
 | File | What it is |
 |------|------------|
-| `Shasroi_Bazar_Final_Term_Report.pdf` | **The final report to submit** (5 A4 pages) |
+| `Shasroi_Bazar_Final_Term_Report.pdf` | **The final report to submit** (6 A4 pages) |
+| `Shasroi_Bazar_Contribution_Guide.pdf` | 6 pages: the work split, the files each member owns, the code structure, and each member's models with their training code (`.md` source and `.docx` too) |
+| `Shasroi_Bazar_Final_md_Coverage_Map.pptx` | 21 slides: where each Final.md topic is covered (file, code lines, dataset), the group members, and where each model is trained |
 | `Shasroi_Bazar_Final_Term_Report.docx` | The same report in Word, if you want to edit it |
 | `Shasroi_Bazar_Final_Term_Report.md` | The source text of the report (edit this, then rebuild) |
 | `build_final_report.py` | Rebuilds the Word and PDF files and checks the 7-page limit |
@@ -461,7 +463,7 @@ All results repeat exactly, because every random step uses the same seed (42).
 | 8. Interpretation | ✅ Done |
 | Libraries (NumPy, pandas, Matplotlib, Seaborn, scikit-learn) | ✅ Done |
 | Code organised and reproducible | ✅ Done (tests pass, fixed seed) |
-| Report, maximum 7 pages | ✅ Done (5 pages) |
+| Report, maximum 7 pages | ✅ Done (6 pages) |
 | Presentation slides | ✅ Done (with speaker notes) |
 | **Submit report + code + dataset by 19 Dec 2026** | ⏳ **You must do this** (upload the PDF, the `Shasroi_Bazar/` code and `data/`) |
 | **Present on 20 Dec (Section B) / 21 Dec (Section C)** | ⏳ **You must do this**. Every member should read sections 4-6 and 9 of this file. |
@@ -539,7 +541,7 @@ against the project once more. This table shows where each point is covered.
 | 3. Presentation | Original app and extension · problem and objectives · dataset and workflow · EDA and charts · models · findings · demo | Slides 1-2 · 3 · 4-5 · 6-8 · 9-13 · 14 · 15 (demo plan), with speaker notes |
 | 3. Every member understands | Ready to answer questions | Sections 4-6 and 9 of this file |
 | 4. Report and code quality | Report quality, code organisation, reproducibility | Code split into modules, 84 unit tests, fixed seed 42, "How to reproduce" in both READMEs, notebook saved with its results |
-| 5. Project report | At most 7 pages: project, data source, processing, analysis, charts, findings, methodology | 5 A4 pages: §1 project, §2 sources, §3-§4 processing, §5 charts, §6 analysis, §7 findings, §8 limitations, §9 methodology |
+| 5. Project report | At most 7 pages: project, data source, processing, analysis, charts, findings, methodology | 6 A4 pages: §1 project, §2 sources, §3-§4 processing, §5 charts, §6 analysis, §7 findings, §8 limitations, §9 methodology, §10 where each requirement is covered |
 | 5. Source code | All Python files or notebooks needed to run it | `Shasroi_Bazar/*.py`, `final_term_analysis.ipynb`, `requirements.txt` |
 | 5. Dataset | The datasets, their sources clearly named, the processed dataset | Raw: `data/online/raw/` (4 files) and `data/dataset_prices.csv`. Processed: `data/online/products_clean.csv` (plus 2 result files). Sources: **`data/README.md`** |
 | 6. Schedule | Submit by 19 Dec 2026, present on 20 or 21 Dec | Left for the group to do (see §8) |

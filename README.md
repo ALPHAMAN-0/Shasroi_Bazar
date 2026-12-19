@@ -16,7 +16,7 @@ Made for the **CSC 4162 Programming in Python** mid-term project and extended fo
 
 | Final-term submission | File |
 |---|---|
-| Report (5 A4 pages, limit 7) | [`Submission/Shasroi_Bazar_Final_Term_Report.pdf`](Submission/Shasroi_Bazar_Final_Term_Report.pdf) |
+| Report (6 A4 pages, limit 7) | [`Submission/Shasroi_Bazar_Final_Term_Report.pdf`](Submission/Shasroi_Bazar_Final_Term_Report.pdf) |
 | Presentation (15 slides with speaker notes) | [`Submission/Shasroi_Bazar_Final_Term_Presentation.pptx`](Submission/Shasroi_Bazar_Final_Term_Presentation.pptx) |
 | Notebook (the whole workflow, already run) | [`Shasroi_Bazar/final_term_analysis.ipynb`](Shasroi_Bazar/final_term_analysis.ipynb) |
 | Source code | [`Shasroi_Bazar/`](Shasroi_Bazar/) (`online_data.py`, `online_analysis.py`, `online_manager.py` and the mid-term app) |
@@ -476,11 +476,13 @@ Shasroi_Bazar/                       (repository root)
 │   ├── Shasroi_Bazar_Project_Report.pdf          mid-term
 │   ├── Shasroi_Bazar_Project_Report.docx         mid-term
 │   ├── Shasroi_Bazar_Presentation.pptx           mid-term
-│   ├── Shasroi_Bazar_Final_Term_Report.pdf       final term (5 pages)
+│   ├── Shasroi_Bazar_Final_Term_Report.pdf       final term (6 pages)
 │   ├── Shasroi_Bazar_Final_Term_Report.docx      final term
 │   ├── Shasroi_Bazar_Final_Term_Report.md        final term, source of the report
 │   ├── Shasroi_Bazar_Final_Term_Presentation.pptx final term (15 slides)
-│   ├── build_final_report.py                     .md -> .docx and .pdf
+│   ├── Shasroi_Bazar_Final_md_Coverage_Map.pptx  where each Final.md topic is covered (21 slides)
+│   ├── Shasroi_Bazar_Contribution_Guide.pdf      who did what, code structure, the 8 models (.md, .docx too)
+│   ├── build_final_report.py                     .md -> .docx and .pdf (report, or any .md given)
 │   └── report_template.docx                      report styles
 └── Shasroi_Bazar/                   (the app)
     ├── main.py
